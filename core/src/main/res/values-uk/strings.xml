@@ -153,4 +153,5 @@
     <string name="ribbon_tomorrow_none">Графіка на завтра ще не опубліковано.</string>
     <string name="view_ribbon">Доба і завтра</string>
     <string name="ribbon_next">Далі</string>
+    <string name="ribbon_expected">очікується</string>
 </resources>

@@ -105,4 +105,9 @@
     <string name="watch_app_view_title">App view on the watch</string>
     <string name="phone_rings_title">Ring (app and widgets)</string>
     <string name="phone_labels_title">Hour labels (app and widgets, two rings)</string>
+    <string name="widget_horizon_label">Horizon, history and plan</string>
+    <string name="widget_strip_label">Ribbon strip</string>
+    <string name="widget_stat_was">So far</string>
+    <string name="widget_stat_left">Still to come</string>
+    <string name="widget_stat_tomorrow">Tomorrow</string>
 </resources>

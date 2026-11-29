@@ -93,5 +93,14 @@
             android:maxLines="2"
             android:textColor="#FF7D838C"
             android:textSize="12sp" />
+
+        <ImageView
+            android:id="@+id/ribbon"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="5dp"
+            android:adjustViewBounds="true"
+            android:importantForAccessibility="no"
+            android:scaleType="fitCenter" />
     </LinearLayout>
 </FrameLayout>

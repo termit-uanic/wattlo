@@ -125,6 +125,30 @@
                 android:resource="@xml/widget_events" />
         </receiver>
 
+        <receiver
+            android:name=".RibbonStripWidget"
+            android:exported="true"
+            android:label="@string/widget_strip_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ribbon_strip" />
+        </receiver>
+
+        <receiver
+            android:name=".HorizonWidget"
+            android:exported="true"
+            android:label="@string/widget_horizon_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_horizon" />
+        </receiver>
+
         <activity
             android:name=".WidgetConfigActivity"
             android:exported="true"

@@ -17,6 +17,8 @@ import app.wattlo.Refresh
 import app.wattlo.Schedule
 import app.wattlo.Settings
 import app.wattlo.Store
+import app.wattlo.Ribbon
+import app.wattlo.RibbonStyle
 import app.wattlo.core.R as CoreR
 import java.time.Duration
 import java.time.ZonedDateTime
@@ -67,6 +69,12 @@ class BarsWidget : WidgetProviderBase()
 
 /** The ring of today and the upcoming changes, across midnight. */
 class EventsWidget : WidgetProviderBase()
+
+/** 4x1: the state and one ribbon (15 h, tomorrow in a capsule). */
+class RibbonStripWidget : WidgetProviderBase()
+
+/** 4x4: the ribbon, the day in words (periods, the over ones dark) and the next changes. */
+class HorizonWidget : WidgetProviderBase()
 
 /** The minute tick: redraws the widgets so that the countdown is always right, and plans the next tick. */
 class WidgetTickReceiver : BroadcastReceiver() {
@@ -144,6 +152,7 @@ object Widgets {
     private val providers = listOf(
         SmallWidget::class.java, MediumWidget::class.java, LargeWidget::class.java,
         TodayWidget::class.java, BarsWidget::class.java, EventsWidget::class.java,
+        RibbonStripWidget::class.java, HorizonWidget::class.java,
     )
 
     /** Redraws every widget of the app; plans the next minute tick while there is one, cancels it otherwise. */
@@ -169,20 +178,32 @@ object Widgets {
             val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
             val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)
             val ring = ringConfig(c, id)
-            val views = when (provider) {
-                SmallWidget::class.java -> small(c, snap, w, h)
-                MediumWidget::class.java -> medium(c, snap, w, ring)
-                TodayWidget::class.java -> today(c, snap, ring)
-                BarsWidget::class.java -> bars(c, snap, h)
-                EventsWidget::class.java -> events(c, snap, h, ring)
-                else -> large(c, snap, h, ring)
-            }
+            val views = views(c, provider, snap, w, h, ring)
             // the background is a layer of its own, so that its opacity can change without the text fading
             views.setImageViewResource(R.id.bg, background(bgOf(c, id), snap))
             views.setInt(R.id.bg, "setImageAlpha", opacityOf(c, id) * 255 / 100)
             views.setOnClickPendingIntent(R.id.root, open(c))
             mgr.updateAppWidget(id, views)
         }
+    }
+
+    private fun views(c: Context, provider: Class<*>, snap: Snapshot, w: Int, h: Int, ring: RingConfig): RemoteViews = when (provider) {
+        SmallWidget::class.java -> small(c, snap, w, h)
+        MediumWidget::class.java -> medium(c, snap, w, ring)
+        TodayWidget::class.java -> today(c, snap, ring)
+        BarsWidget::class.java -> bars(c, snap, w, h)
+        RibbonStripWidget::class.java -> ribbonStrip(c, snap, w)
+        HorizonWidget::class.java -> horizon(c, snap, w, h)
+        EventsWidget::class.java -> events(c, snap, h, ring)
+        else -> large(c, snap, h, ring)
+    }
+
+    /** A widget as it would be drawn at [widthDp] x [heightDp] now, for the preview screen of the debug build. */
+    internal fun preview(c: Context, provider: Class<*>, widthDp: Int, heightDp: Int): RemoteViews {
+        val snap = Snapshot(c, ZonedDateTime.now(Schedule.ZONE), null)
+        val v = views(c, provider, snap, widthDp, heightDp, ringConfig(c, -1))
+        v.setImageViewResource(R.id.bg, background(BG_DARK, snap))
+        return v
     }
 
     // ---------------------------------------------------------------- what the widgets say
@@ -197,6 +218,17 @@ object Widgets {
         private val midnight = today.plusDays(1).atStartOfDay(Schedule.ZONE)
 
         val color = when { st == null -> Palette.LABEL; switching -> Palette.AMBER; st.off -> Palette.RED; else -> Palette.GREEN }
+
+        private val yellow = Settings.maybeIsOff(c)
+        val periods = Ribbon.periods(days[today], maybe[today], yellow)
+        val totals = Ribbon.totals(periods, Schedule.slotOf(now))
+        private val tomorrowDate = today.plusDays(1)
+        /** Minutes without power tomorrow, or null while there is no schedule for it. */
+        val tomorrowOff: Int? = days[tomorrowDate]?.let { f -> Ribbon.periods(f, maybe[tomorrowDate], yellow).filter { it.off }.sumOf { it.minutes } }
+
+        /** The ribbon of this reading as a bitmap [widthDp] wide. */
+        fun ribbon(widthDp: Float, style: RibbonStyle, before: Int = Ribbon.BEFORE, count: Int = Ribbon.SLOTS): android.graphics.Bitmap =
+            RibbonBitmap.render(c, Ribbon.sliding(days, maybe, yellow, now, before, count), widthDp, style)
 
         val stateWord: String = c.getString(
             when { st == null -> CoreR.string.no_data; switching -> R.string.widget_state_switching; st.off -> R.string.widget_state_off; else -> R.string.widget_state_on }
@@ -217,6 +249,23 @@ object Widgets {
             val from = if (it.since.isAfter(today.atStartOfDay(Schedule.ZONE))) it.since else today.atStartOfDay(Schedule.ZONE)
             val to = if (it.changeAt.isBefore(midnight)) it.changeAt else midnight
             c.getString(CoreR.string.time_range, clock(from, now), clock(to, now))
+        }.orEmpty()
+
+        /** The clock time of the next change, "23:30" (empty when the data ends before it). */
+        val until: String = st?.takeIf { !it.changeIsMinimum }?.let { clock(it.changeAt, now) }.orEmpty()
+
+        /** The time of the next change: "power returns at 23:30". */
+        val change: String = st?.let {
+            if (it.changeIsMinimum) c.getString(CoreR.string.until_no_change)
+            else c.getString(if (it.off) CoreR.string.power_on_at else CoreR.string.power_off_at, clock(it.changeAt, now))
+        }.orEmpty()
+
+        /** How long the phase after it lasts ("then 3h with power"); empty when the "next phase" line is switched off. */
+        val thenLine: String = st?.let { s ->
+            s.nextLen?.takeIf { Settings.tileShowNext(c) }?.let { len ->
+                val l = (if (s.nextEndIsMinimum) "≥ " else "") + Fmt.duration(c, len)
+                c.getString(if (s.off) CoreR.string.next_with_power else CoreR.string.next_without_power, l)
+            }
         }.orEmpty()
 
         /** What comes next today, or that nothing more changes today. */
@@ -286,6 +335,10 @@ object Widgets {
         v.setTextViewText(R.id.countdown, s.countdown)
         // a wide compact widget has room for the countdown on the right
         if (!tall) v.setViewVisibility(R.id.countdown, if (widthDp >= 200 && s.st != null) android.view.View.VISIBLE else android.view.View.GONE)
+        // the ribbon of the next hours under the text, if there is room for it
+        val room = heightDp >= 90
+        if (room) v.setImageViewBitmap(R.id.ribbon, s.ribbon((widthDp - 28).coerceAtLeast(90).toFloat(), RibbonStyle(barDp = 12f, chips = false, ticks = false), before = 2, count = 20))
+        v.setViewVisibility(R.id.ribbon, if (room) android.view.View.VISIBLE else android.view.View.GONE)
         return v
     }
 
@@ -424,15 +477,101 @@ object Widgets {
         return v
     }
 
-    private fun bars(c: Context, s: Snapshot, heightDp: Int): RemoteViews {
+    /** 4x2: the state, the countdown and what comes next, the ribbon and three totals; the next changes if it is taller. */
+    private fun bars(c: Context, s: Snapshot, widthDp: Int, heightDp: Int): RemoteViews {
         val v = RemoteViews(c.packageName, R.layout.widget_bars)
+        v.setTextViewText(R.id.state, s.stateWord)
+        v.setTextColor(R.id.state, s.color)
+        v.setTextViewText(R.id.queue, s.queue)
+        v.setTextViewText(R.id.countdown, s.countdown)
+        v.setTextViewText(R.id.line1, s.change)
+        v.setTextViewText(R.id.line2, s.thenLine)
+        // what fits: the totals need about 190 dp, the names of the days about 150 dp
+        val full = heightDp >= 190
+        v.setImageViewBitmap(R.id.ribbon, s.ribbon((widthDp - 28).coerceAtLeast(160).toFloat(), RibbonStyle(barDp = if (full) 30f else 22f, chips = heightDp >= 150)))
+        v.setViewVisibility(R.id.stats, if (full) android.view.View.VISIBLE else android.view.View.GONE)
+        if (full) stats(c, v, s)
+        val rows = ((heightDp - 215) / 22).coerceIn(0, 5)
+        if (rows > 0) upcoming(c, v, s, R.id.listEvents, rows) else v.removeAllViews(R.id.listEvents)
+        v.setViewVisibility(R.id.listEvents, if (rows > 0) android.view.View.VISIBLE else android.view.View.GONE)
+        return v
+    }
+
+    /** Three totals: so far, still to come, tomorrow. Time without power is always red; none is a dash. */
+    private fun stats(c: Context, v: RemoteViews, s: Snapshot) {
+        fun minus(min: Int) = c.getString(CoreR.string.minus, Fmt.duration(c, Duration.ofMinutes(min.toLong())))
+        v.setTextViewText(R.id.statWasLabel, c.getString(R.string.widget_stat_was))
+        v.setTextViewText(R.id.statLeftLabel, c.getString(R.string.widget_stat_left))
+        v.setTextViewText(R.id.statTomorrowLabel, c.getString(R.string.widget_stat_tomorrow))
+        v.setTextViewText(R.id.statWas, if (s.totals.past > 0) minus(s.totals.past) else "—")
+        v.setTextColor(R.id.statWas, if (s.totals.past > 0) Palette.RED_MUTED else Palette.LABEL)
+        v.setTextViewText(R.id.statLeft, if (s.totals.left > 0) minus(s.totals.left) else "—")
+        v.setTextColor(R.id.statLeft, if (s.totals.left > 0) Palette.RED else Palette.LABEL)
+        val t = s.tomorrowOff
+        v.setTextViewText(R.id.statTomorrow, when { t == null -> c.getString(CoreR.string.ribbon_expected); t > 0 -> minus(t); else -> c.getString(CoreR.string.power_all_day) })
+        v.setTextColor(R.id.statTomorrow, when { t == null -> Palette.LABEL; t > 0 -> Palette.RED; else -> Palette.GREEN })
+    }
+
+    /** 4x1: the state with the time of the change, the countdown in the colour of the state, and the ribbon. */
+    private fun ribbonStrip(c: Context, s: Snapshot, widthDp: Int): RemoteViews {
+        val v = RemoteViews(c.packageName, R.layout.widget_ribbon_strip)
+        v.setInt(R.id.dot, "setColorFilter", s.color)
+        v.setTextViewText(R.id.state, if (s.st == null || s.until.isEmpty()) s.stateWord else s.stateWord + " · " + s.until)
+        v.setTextViewText(R.id.countdown, s.countdown)
+        v.setTextColor(R.id.countdown, s.color)
+        v.setImageViewBitmap(R.id.ribbon, s.ribbon((widthDp - 28).coerceAtLeast(160).toFloat(), RibbonStyle(barDp = 22f)))
+        return v
+    }
+
+    /** One line of a list: a dot, the time (with an optional tag after it) and what is said on the right. */
+    private fun listRow(c: Context, dot: Int, time: String, tag: String?, right: String, timeColor: Int, rightColor: Int): RemoteViews {
+        val r = RemoteViews(c.packageName, R.layout.widget_event_row)
+        r.setInt(R.id.dot, "setColorFilter", dot)
+        r.setTextViewText(R.id.time, time)
+        r.setTextColor(R.id.time, timeColor)
+        r.setTextViewText(R.id.what, tag.orEmpty())
+        r.setTextColor(R.id.what, Palette.TOMORROW_LIGHT)
+        r.setTextViewText(R.id.left, right)
+        r.setTextColor(R.id.left, rightColor)
+        return r
+    }
+
+    /** 4x4: the ribbon, the periods of today (the over ones dark, a tick) and the next changes (tomorrow's tagged). */
+    private fun horizon(c: Context, s: Snapshot, widthDp: Int, heightDp: Int): RemoteViews {
+        val v = RemoteViews(c.packageName, R.layout.widget_horizon)
         header(v, s)
-        val tomorrow = s.today.plusDays(1)
-        v.setTextViewText(R.id.titleToday, dayTitle(c, s, s.today, true))
-        v.setImageViewBitmap(R.id.barToday, bar(s, s.today, true, ticks = true))
-        v.setTextViewText(R.id.titleTomorrow, dayTitle(c, s, tomorrow, false))
-        v.setImageViewBitmap(R.id.barTomorrow, bar(s, tomorrow, false, ticks = false))
-        upcoming(c, v, s, R.id.listEvents, ((heightDp - 190) / 22).coerceIn(1, 6))
+        v.setImageViewBitmap(R.id.ribbon, s.ribbon((widthDp - 28).coerceAtLeast(160).toFloat(), RibbonStyle(barDp = 26f)))
+        val rows = ((heightDp - 150) / 24).coerceIn(3, 9)
+        val cur = Schedule.slotOf(s.now)
+        val dim = 0xFF4F565F.toInt()
+        // of many periods the over ones go first
+        val firstLive = s.periods.indexOfFirst { it.to > cur }.coerceAtLeast(0)
+        val shown = s.periods.drop(minOf(firstLive, (s.periods.size - rows).coerceAtLeast(0))).take(rows)
+        val head = if (s.totals.all > 0) withSummary(c.getString(CoreR.string.today).uppercase(), " · ", c.getString(CoreR.string.minus, Fmt.duration(c, Duration.ofMinutes(s.totals.all.toLong()))), Palette.RED)
+        else c.getString(CoreR.string.today).uppercase()
+        v.setTextViewText(R.id.titleToday, head)
+        v.setTextViewText(R.id.titleNext, c.getString(CoreR.string.ribbon_next).uppercase())
+        v.removeAllViews(R.id.listPeriods)
+        if (shown.isEmpty()) v.addView(R.id.listPeriods, listRow(c, Palette.LABEL, c.getString(CoreR.string.no_schedule_yet), null, "", Palette.GREY, Palette.LABEL))
+        for (p in shown) {
+            val past = p.to <= cur
+            val active = cur >= p.from && cur < p.to
+            val col = if (p.off) Palette.RED else Palette.GREEN
+            val dot = if (past) (if (p.off) 0xFF3B1A1C.toInt() else 0xFF16301F.toInt()) else col
+            val right = if (active) c.getString(CoreR.string.now) else if (past) "✓" else Fmt.duration(c, Duration.ofMinutes(p.minutes.toLong()))
+            v.addView(R.id.listPeriods, listRow(c, dot, Ribbon.clock(p.from) + "–" + Ribbon.clock(p.to), null, right,
+                if (past) dim else if (active) Palette.WHITE else Palette.GREY, if (past) dim else if (active || p.off) col else Palette.LABEL))
+        }
+        v.removeAllViews(R.id.listNext)
+        val changes = Schedule.changes(s.days, s.now, rows)
+        if (changes.isEmpty()) v.addView(R.id.listNext, listRow(c, Palette.LABEL, c.getString(if (s.st == null) CoreR.string.no_schedule_yet else R.string.widget_no_more_changes), null, "", Palette.GREY, Palette.LABEL))
+        for ((i, t) in changes.withIndex()) {
+            val off = Schedule.at(s.days, t) == true
+            v.addView(R.id.listNext, listRow(c, if (off) Palette.RED else Palette.GREEN, "%02d:%02d".format(t.hour, t.minute),
+                if (t.toLocalDate() == s.today) null else c.getString(R.string.widget_tomorrow_short),
+                c.getString(R.string.widget_in, Fmt.duration(c, Duration.between(s.now, t).plusSeconds(59))),
+                if (i == 0) Palette.WHITE else Palette.GREY, Palette.LABEL))
+        }
         return v
     }
 

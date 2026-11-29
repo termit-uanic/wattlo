@@ -105,4 +105,9 @@
     <string name="watch_app_view_title">Вид графика на часах (приложение)</string>
     <string name="phone_rings_title">Кольцо (приложение и виджеты)</string>
     <string name="phone_labels_title">Подписи часов (приложение и виджеты, два кольца)</string>
+    <string name="widget_horizon_label">Горизонт, история и план</string>
+    <string name="widget_strip_label">Лента в одну строку</string>
+    <string name="widget_stat_was">Уже было</string>
+    <string name="widget_stat_left">Ещё сегодня</string>
+    <string name="widget_stat_tomorrow">Завтра</string>
 </resources>

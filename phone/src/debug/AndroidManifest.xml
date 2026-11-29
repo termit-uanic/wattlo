@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- debug builds only: the widgets drawn on a screen of their own, for looking at them without a launcher -->
+        <activity
+            android:name="app.wattlo.phone.WidgetPreviewActivity"
+            android:exported="true" />
+    </application>
+</manifest>

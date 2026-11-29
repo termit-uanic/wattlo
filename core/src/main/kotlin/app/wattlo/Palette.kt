@@ -6,6 +6,8 @@ object Palette {
     const val GREEN_DIM = 0xFF1C4A2C.toInt()
     const val RED = 0xFFFF5A5F.toInt()
     const val RED_DIM = 0xFF5A2224.toInt()
+    /** Time without power that is already over, as text: red, but quieter than the live one. */
+    const val RED_MUTED = 0xFFB34A4E.toInt()
     const val NODATA = 0xFF3A3F47.toInt()
     const val NODATA_DIM = 0xFF22262B.toInt()
     const val GREY = 0xFFC9CDD3.toInt()

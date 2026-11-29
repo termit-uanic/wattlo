@@ -174,4 +174,5 @@
     <string name="ribbon_tomorrow_none">The schedule for tomorrow is not published yet.</string>
     <string name="view_ribbon">Day and tomorrow</string>
     <string name="ribbon_next">Next</string>
+    <string name="ribbon_expected">expected</string>
 </resources>
