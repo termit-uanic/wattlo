@@ -110,4 +110,6 @@
     <string name="widget_stat_was">So far</string>
     <string name="widget_stat_left">Still to come</string>
     <string name="widget_stat_tomorrow">Tomorrow</string>
+    <string name="widget_radar_label">Radar</string>
+    <string name="widget_radar_then">then %1$s</string>
 </resources>

@@ -76,6 +76,9 @@ class RibbonStripWidget : WidgetProviderBase()
 /** 4x4: the ribbon, the day in words (periods, the over ones dark) and the next changes. */
 class HorizonWidget : WidgetProviderBase()
 
+/** 2x2: the radar ring, now at the top, with the state and the countdown in its middle. */
+class RadarWidget : WidgetProviderBase()
+
 /** The minute tick: redraws the widgets so that the countdown is always right, and plans the next tick. */
 class WidgetTickReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) {
@@ -152,7 +155,7 @@ object Widgets {
     private val providers = listOf(
         SmallWidget::class.java, MediumWidget::class.java, LargeWidget::class.java,
         TodayWidget::class.java, BarsWidget::class.java, EventsWidget::class.java,
-        RibbonStripWidget::class.java, HorizonWidget::class.java,
+        RibbonStripWidget::class.java, HorizonWidget::class.java, RadarWidget::class.java,
     )
 
     /** Redraws every widget of the app; plans the next minute tick while there is one, cancels it otherwise. */
@@ -194,6 +197,7 @@ object Widgets {
         BarsWidget::class.java -> bars(c, snap, w, h)
         RibbonStripWidget::class.java -> ribbonStrip(c, snap, w)
         HorizonWidget::class.java -> horizon(c, snap, w, h)
+        RadarWidget::class.java -> radar(c, snap, w, h)
         EventsWidget::class.java -> events(c, snap, h, ring)
         else -> large(c, snap, h, ring)
     }
@@ -267,6 +271,16 @@ object Widgets {
                 c.getString(if (s.off) CoreR.string.next_with_power else CoreR.string.next_without_power, l)
             }
         }.orEmpty()
+
+        /** The short form for a small widget: "then 2h 30m" (the colour says whether that phase is an outage). */
+        val thenShort: String = st?.let { s ->
+            s.nextLen?.takeIf { Settings.tileShowNext(c) }?.let { len ->
+                c.getString(R.string.widget_radar_then, (if (s.nextEndIsMinimum) "≥ " else "") + Fmt.duration(c, len))
+            }
+        }.orEmpty()
+
+        /** The phase that follows is without power: the current one has power. */
+        val thenIsOff: Boolean = st?.off == false
 
         /** What comes next today, or that nothing more changes today. */
         val next: String = st?.let {
@@ -510,6 +524,19 @@ object Widgets {
         val t = s.tomorrowOff
         v.setTextViewText(R.id.statTomorrow, when { t == null -> c.getString(CoreR.string.ribbon_expected); t > 0 -> minus(t); else -> c.getString(CoreR.string.power_all_day) })
         v.setTextColor(R.id.statTomorrow, when { t == null -> Palette.LABEL; t > 0 -> Palette.RED; else -> Palette.GREEN })
+    }
+
+    /** 2x2: the ring that turns, with the state, the countdown, the time of the change and the next phase in the middle. */
+    private fun radar(c: Context, s: Snapshot, widthDp: Int, heightDp: Int): RemoteViews {
+        val v = RemoteViews(c.packageName, R.layout.widget_radar)
+        v.setImageViewBitmap(R.id.radar, RadarBitmap.render(c, Ribbon.sliding(s.days, s.maybe, Settings.maybeIsOff(c), s.now), minOf(widthDp, heightDp).toFloat()))
+        v.setTextViewText(R.id.state, s.stateWord)
+        v.setTextColor(R.id.state, s.color)
+        v.setTextViewText(R.id.countdown, s.countdown)
+        v.setTextViewText(R.id.line1, if (s.until.isEmpty()) "" else c.getString(CoreR.string.until_time, s.until))
+        v.setTextViewText(R.id.line2, s.thenShort)
+        v.setTextColor(R.id.line2, if (s.thenIsOff) Palette.RED else Palette.GREEN)
+        return v
     }
 
     /** 4x1: the state with the time of the change, the countdown in the colour of the state, and the ribbon. */

@@ -110,4 +110,6 @@
     <string name="widget_stat_was">Вже було</string>
     <string name="widget_stat_left">Ще сьогодні</string>
     <string name="widget_stat_tomorrow">Завтра</string>
+    <string name="widget_radar_label">Радар</string>
+    <string name="widget_radar_then">далі %1$s</string>
 </resources>

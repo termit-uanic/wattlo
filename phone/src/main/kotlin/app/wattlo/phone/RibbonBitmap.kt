@@ -21,3 +21,14 @@ object RibbonBitmap {
         return bmp
     }
 }
+
+/** The radar ring for the 2x2 widget: a square bitmap, the ring as large as it allows. */
+object RadarBitmap {
+    fun render(c: Context, w: Ribbon.Window, sizeDp: Float): Bitmap {
+        val d = c.resources.displayMetrics.density
+        val size = (sizeDp * d).toInt().coerceIn(160, 900)
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        app.wattlo.RadarPainter(c).draw(Canvas(bmp), w, size / 2f, size / 2f, size / 2f - 5f * d, 8f, labels = false)
+        return bmp
+    }
+}
