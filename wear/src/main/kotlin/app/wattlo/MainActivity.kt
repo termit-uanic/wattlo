@@ -631,6 +631,7 @@ class MainActivity : Activity() {
 
     private fun renderHead(st: Schedule.Status?, now: ZonedDateTime, switching: Boolean) {
         head.removeAllViews()
+        head.background = null
         fun add(v: View, top: Float = 0f) = head.addView(v, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply {
             topMargin = dp(top).toInt()
         })
@@ -648,6 +649,8 @@ class MainActivity : Activity() {
             return
         }
         val color = when { switching -> Palette.AMBER; st.off -> Palette.RED; else -> Palette.GREEN }
+        // a soft glow of the state's colour behind the words, as on the phone; weaker, because the screen is AMOLED
+        head.background = Halo(color, HALO_STRENGTH)
         val title = getString(
             when { switching -> R.string.state_switching_upper; st.off -> R.string.state_off_upper; else -> R.string.state_on_upper }
         )
@@ -923,6 +926,9 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        /** How strong the glow is at its centre (of 255). */
+        private const val HALO_STRENGTH = 0x52
+
         @Volatile private var visible: java.lang.ref.WeakReference<MainActivity>? = null
 
         /** Called from any thread when the cached schedule, the fetch time or the error changed. */
