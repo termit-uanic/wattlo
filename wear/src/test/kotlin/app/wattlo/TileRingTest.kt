@@ -85,4 +85,26 @@ class TileRingTest {
         assertTrue(TileRing.centerPaddingDp(2) > TileRing.centerPaddingDp(1))
         assertTrue(TileRing.countdownSp(2) < TileRing.countdownSp(1))
     }
+
+    private val now = java.time.ZonedDateTime.of(2026, 11, 14, 20, 6, 0, 0, Schedule.ZONE)
+    private fun window(extra: Int = 0) = Ribbon.watch(
+        mapOf(date to flags, date.plusDays(1) to flags), mapOf(date to maybe), true, now, extra
+    )
+
+    private fun bundle(elements: List<LayoutElement>): Int {
+        val b = Box.Builder()
+        elements.forEach { b.addContent(it) }
+        return size(b.build())
+    }
+
+    @Test fun radarLayoutStaysSmall() {
+        // 31 dynamic arc lines, labels and the anchors computed by the watch: one layout of twelve in a tile
+        val bytes = bundle(TileRing.radar(window(extra = 1), now))
+        assertTrue("the radar layout is $bytes bytes", bytes < 12_000)
+    }
+
+    @Test fun arcRibbonLayoutStaysSmall() {
+        val bytes = bundle(TileRing.arcRibbon(window(), "Tomorrow"))
+        assertTrue("the arc ribbon layout is $bytes bytes", bytes < 12_000)
+    }
 }

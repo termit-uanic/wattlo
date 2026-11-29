@@ -1,10 +1,10 @@
 package app.wattlo
 
 import app.wattlo.core.R
-import app.wattlo.ArcRibbonStyle
-import app.wattlo.ArcRibbonView
 import app.wattlo.Ribbon
 import app.wattlo.RibbonData
+import app.wattlo.RibbonStyle
+import app.wattlo.RibbonView
 import app.wattlo.RibbonText
 import android.app.Activity
 import android.app.AlertDialog
@@ -206,11 +206,13 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         shownSlot = "" // the data may have changed while the screen was off: rebuild everything once
+        visible = java.lang.ref.WeakReference(this)
         ui.post(tick)
     }
 
     override fun onPause() {
         super.onPause()
+        if (visible?.get() === this) visible = null
         ui.removeCallbacks(tick)
     }
 
@@ -748,13 +750,13 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- the line and the stages
 
     /**
-     * The ribbon bent along the bottom of the round screen (3 h behind, 12 h ahead; tomorrow outlined in a capsule),
+     * The straight ribbon (3 h behind, 12 h ahead; tomorrow outlined in a capsule),
      * the coming changes, and tomorrow as a thin bar of its own (or a note that it is not published yet).
      */
     private fun lineBlocks(days: Map<LocalDate, BooleanArray>, maybe: Map<LocalDate, BooleanArray>, now: ZonedDateTime) {
         val yellow = Settings.maybeIsOff(this)
-        fun data(t: ZonedDateTime) = RibbonData(Ribbon.sliding(days, maybe, yellow, t), RibbonText.describe(this, days, maybe, yellow, t))
-        val bar = ArcRibbonView(this, data(now), ArcRibbonStyle(barDp = 16f))
+        fun data(t: ZonedDateTime) = RibbonData(Ribbon.watch(days, maybe, yellow, t), RibbonText.describe(this, days, maybe, yellow, t))
+        val bar = RibbonView(this, data(now), RibbonStyle(barDp = 24f, labelSp = 10f))
         lists.addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(4f).toInt() })
         liveUpdate = { bar.setData(data(ZonedDateTime.now(Schedule.ZONE))) }
 
@@ -915,7 +917,17 @@ class MainActivity : Activity() {
     private fun hhmm(t: ZonedDateTime, now: ZonedDateTime): String =
         if (t.hour == 0 && t.minute == 0 && t.toLocalDate() != now.toLocalDate()) "24:00" else t.format(HHMM)
 
-    private companion object {
+    /** The schedule or a setting changed in the background (a refresh, the phone): redraw at once, not at the next minute. */
+    private fun dataChanged() {
+        ui.post { if (isDestroyed) return@post; if (slotKey(ZonedDateTime.now(Schedule.ZONE)) != shownSlot) render() else updateHead() }
+    }
+
+    companion object {
+        @Volatile private var visible: java.lang.ref.WeakReference<MainActivity>? = null
+
+        /** Called from any thread when the cached schedule, the fetch time or the error changed. */
+        fun onDataChanged() { visible?.get()?.dataChanged() }
+
         val HHMM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         val DDHHMM: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM HH:mm")
     }

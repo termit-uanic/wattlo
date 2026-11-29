@@ -42,6 +42,9 @@ open class WattloTileService : TileService() {
     /** The radar tile: the ring that turns, "now" always at the top (see [TileRing.radar]). */
     protected open val radarMode = false
 
+    /** The arc tile: the ribbon bent along the bottom edge (see [TileRing.arcRibbon]). */
+    protected open val arcMode = false
+
     /**
      * What one request looks like. It is read once in [onTileRequest] and passed down, not kept in fields of the
      * service: the two tiles and their timelines must not see each other's half-written values.
@@ -144,7 +147,8 @@ open class WattloTileService : TileService() {
                     .build()
             )
             .apply {
-                if (radarMode) radar(days, now, o).forEach { addContent(it) }
+                if (arcMode) TileRing.arcRibbon(Ribbon.watch(days, o.maybe, Settings.maybeIsOff(this@WattloTileService), now), getString(R.string.tomorrow)).forEach { addContent(it) }
+                else if (radarMode) radar(days, now, o).forEach { addContent(it) }
                 else if (!lineMode) ring(days, now, o).forEach { addContent(it) }
             }
             .addContent(center(days, st, now, err, fetched, o))
@@ -165,7 +169,7 @@ open class WattloTileService : TileService() {
     }
 
     private fun radar(days: Map<LocalDate, BooleanArray>, now: ZonedDateTime, o: Opts): List<LayoutElement> =
-        TileRing.radar(Ribbon.sliding(days, o.maybe, Settings.maybeIsOff(this), now, count = Ribbon.SLOTS + 1), now)
+        TileRing.radar(Ribbon.watch(days, o.maybe, Settings.maybeIsOff(this), now, extra = 1), now)
 
     private fun center(
         days: Map<LocalDate, BooleanArray>,
@@ -228,7 +232,7 @@ open class WattloTileService : TileService() {
 
         if (lineMode && st != null) col.addContent(gap(5f)).addContent(ribbonBlock(days, now, o))
 
-        if (fetched > 0) {
+        if (fetched > 0 && !(arcMode && err == null && !o.stale)) {
             val t = java.time.Instant.ofEpochMilli(fetched).atZone(Schedule.ZONE)
             col.addContent(gap(3f))
                 .addContent(
@@ -244,7 +248,10 @@ open class WattloTileService : TileService() {
             .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
-                    .setPadding(ModifiersBuilders.Padding.Builder().setAll(dp(if (lineMode) 14f else TileRing.centerPaddingDp(if (radarMode) 1 else o.rings, o.innerLabels))).build())
+                    .setPadding(
+                        if (arcMode) ModifiersBuilders.Padding.Builder().setStart(dp(14f)).setEnd(dp(14f)).setTop(dp(10f)).setBottom(dp(62f)).build()
+                        else ModifiersBuilders.Padding.Builder().setAll(dp(if (lineMode) 14f else TileRing.centerPaddingDp(if (radarMode) 1 else o.rings, o.innerLabels))).build()
+                    )
                     .build()
             )
             .addContent(col.build())
@@ -284,7 +291,7 @@ open class WattloTileService : TileService() {
             .setMaxLines(1)
             .setFontStyle(
                 FontStyle.Builder()
-                    .setSize(sp(if (lineMode) 26f else TileRing.countdownSp(if (radarMode) 1 else o.rings, o.innerLabels)))
+                    .setSize(sp(if (arcMode) 30f else if (lineMode) 26f else TileRing.countdownSp(if (radarMode) 1 else o.rings, o.innerLabels)))
                     .setColor(argb(WHITE))
                     .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
                     .build()
@@ -299,7 +306,7 @@ open class WattloTileService : TileService() {
      * The current half hour is taller and outlined in white.
      */
     private fun ribbonBlock(days: Map<LocalDate, BooleanArray>, now: ZonedDateTime, o: Opts): LayoutElement {
-        val w = Ribbon.sliding(days, o.maybe, Settings.maybeIsOff(this), now)
+        val w = Ribbon.watch(days, o.maybe, Settings.maybeIsOff(this), now)
         val n = w.slots.size
         val unit = o.slotDp + Ribbon.SLOT_GAP_DP
         val curIndex = w.nowPos.toInt()
@@ -322,7 +329,9 @@ open class WattloTileService : TileService() {
                 Ribbon.Kind.TODAY -> m.setBackground(bg(main))
                 Ribbon.Kind.TOMORROW -> m.setBackground(bg((main and 0x00FFFFFF) or 0x2E000000))
                     .setBorder(ModifiersBuilders.Border.Builder().setWidth(dp(1f)).setColor(argb(main)).build())
-                Ribbon.Kind.UNKNOWN -> m.setBorder(ModifiersBuilders.Border.Builder().setWidth(dp(1f)).setColor(argb(NODATA)).build())
+                // an empty rounded frame: the nearly clear background carries the corner radius that the border follows
+                Ribbon.Kind.UNKNOWN -> m.setBackground(bg((NODATA and 0x00FFFFFF) or 0x01000000))
+                    .setBorder(ModifiersBuilders.Border.Builder().setWidth(dp(1f)).setColor(argb(NODATA)).build())
             }
             if (cur) m.setBorder(ModifiersBuilders.Border.Builder().setWidth(dp(1.5f)).setColor(argb(WHITE)).build())
             return Box.Builder().setWidth(dp(o.slotDp)).setHeight(dp(base + if (cur) 4f else 0f)).setModifiers(m.build()).build()
@@ -367,7 +376,7 @@ open class WattloTileService : TileService() {
         for ((from, to, day) in parts) {
             val partW = xOf(to - 1) + o.slotDp - xOf(from) + (if (day == 2) 2 * capPad + 2f else 0f)
             val shown = partW >= 52f
-            val color = when (day) { 0 -> NODATA; 1 -> GREY; else -> if (w.tomorrowKnown) Palette.TOMORROW_LIGHT else LABEL }
+            val color = when (day) { 0 -> NODATA; 1 -> GREY; else -> Palette.TOMORROW_LIGHT }
             val label = getString(when (day) { 0 -> R.string.yesterday; 1 -> R.string.today; else -> if (!w.tomorrowKnown && partW > 110f) R.string.tomorrow_expected else R.string.tomorrow })
             names.addContent(
                 Box.Builder().setWidth(dp(partW)).setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_START)

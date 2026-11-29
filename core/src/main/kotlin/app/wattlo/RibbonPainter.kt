@@ -131,7 +131,7 @@ class RibbonPainter(private val c: Context) {
         DialModel.Role.NO_DATA -> Palette.NODATA_DIM
     }
 
-    /** One dash in [box]: over = dark, today = bright, tomorrow = outlined, unknown = dashed frame. */
+    /** One dash in [box]: over = dark, today = bright, tomorrow = outlined, unknown = an empty frame. */
     private fun drawSlot(canvas: Canvas, slot: Ribbon.Slot, radius: Float, s: RibbonStyle) {
         when (slot.kind) {
             Ribbon.Kind.PAST -> {
@@ -155,9 +155,7 @@ class RibbonPainter(private val c: Context) {
             Ribbon.Kind.UNKNOWN -> {
                 line.strokeWidth = dp(1f)
                 line.color = Palette.NODATA
-                line.pathEffect = dashed
                 canvas.drawRoundRect(box, radius, radius, line)
-                line.pathEffect = null
             }
         }
     }
@@ -193,10 +191,10 @@ class RibbonPainter(private val c: Context) {
             if (x1 - x0 < dp(56f)) continue
             val soon = day == 2 && !w.tomorrowKnown
             val label = when (day) { 0 -> yesterday; 1 -> today; else -> if (soon && x1 - x0 > dp(120f)) tomorrowSoon else tomorrow }
-            text.color = when (day) { 0 -> Palette.NODATA; 1 -> Palette.GREY; else -> if (soon) Palette.LABEL else Palette.TOMORROW_LIGHT }
+            text.color = when (day) { 0 -> Palette.NODATA; 1 -> Palette.GREY; else -> Palette.TOMORROW_LIGHT }
             canvas.drawText(label, x0 + dp(if (from == 0) 1f else 5f), barTop - dp(14f), text)
             line.strokeWidth = dp(1.5f)
-            line.color = when (day) { 0 -> Palette.NODATA; 1 -> Palette.GREY; else -> if (soon) Palette.LABEL else Palette.TOMORROW }
+            line.color = when (day) { 0 -> Palette.NODATA; 1 -> Palette.GREY; else -> Palette.TOMORROW }
             if (day == 2) { line.pathEffect = dotted; line.strokeCap = Paint.Cap.ROUND }
             canvas.drawLine(x0 + dp(1f), barTop - dp(10f), x1 - dp(1f), barTop - dp(10f), line)
             line.pathEffect = null

@@ -94,7 +94,7 @@ class ArcRibbonPainter(private val c: Context) {
             line.color = Palette.TOMORROW
             canvas.drawLine(px(cx, r - barH - dp(5f), a), py(cy, r - barH - dp(5f), a), px(cx, r + dp(3f), a), py(cy, r + dp(3f), a), line)
             text.textSize = sp(11f)
-            text.color = if (known) Palette.TOMORROW_LIGHT else Palette.LABEL
+            text.color = Palette.TOMORROW_LIGHT
             text.isFakeBoldText = true
             val la = a - 8f
             canvas.drawText(if (known) tomorrow else "$tomorrow?", px(cx, r - barH - dp(32f), la), py(cy, r - barH - dp(32f), la) + sp(11f) * 0.35f, text)

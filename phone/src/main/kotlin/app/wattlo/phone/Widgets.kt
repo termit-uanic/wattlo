@@ -235,7 +235,7 @@ object Widgets {
         val description: String = RibbonText.describe(c, days, maybe, Settings.maybeIsOff(c), now)
 
         /** The ribbon of this reading as a bitmap [widthDp] wide. */
-        fun ribbon(widthDp: Float, style: RibbonStyle, before: Int = Ribbon.BEFORE, count: Int = Ribbon.SLOTS): android.graphics.Bitmap =
+        fun ribbon(widthDp: Float, style: RibbonStyle, before: Int = Ribbon.WATCH_BEFORE, count: Int = Ribbon.SLOTS): android.graphics.Bitmap =
             RibbonBitmap.render(c, Ribbon.sliding(days, maybe, yellow, now, before, count), widthDp, style)
 
         val stateWord: String = c.getString(
@@ -355,7 +355,7 @@ object Widgets {
         if (!tall) v.setViewVisibility(R.id.countdown, if (widthDp >= 200 && s.st != null) android.view.View.VISIBLE else android.view.View.GONE)
         // the ribbon of the next hours under the text, if there is room for it
         val room = heightDp >= 90
-        if (room) v.setImageViewBitmap(R.id.ribbon, s.ribbon((widthDp - 28).coerceAtLeast(90).toFloat(), RibbonStyle(barDp = 12f, chips = false, ticks = false), before = 2, count = 20))
+        if (room) v.setImageViewBitmap(R.id.ribbon, s.ribbon((widthDp - 28).coerceAtLeast(90).toFloat(), RibbonStyle(barDp = 12f, chips = false, ticks = false), before = 8, count = 20))
         if (room) v.setContentDescription(R.id.ribbon, s.description)
         v.setViewVisibility(R.id.ribbon, if (room) android.view.View.VISIBLE else android.view.View.GONE)
         return v
@@ -535,7 +535,7 @@ object Widgets {
     /** 2x2: the ring that turns, with the state, the countdown, the time of the change and the next phase in the middle. */
     private fun radar(c: Context, s: Snapshot, widthDp: Int, heightDp: Int): RemoteViews {
         val v = RemoteViews(c.packageName, R.layout.widget_radar)
-        v.setImageViewBitmap(R.id.radar, RadarBitmap.render(c, Ribbon.sliding(s.days, s.maybe, Settings.maybeIsOff(c), s.now), minOf(widthDp, heightDp).toFloat()))
+        v.setImageViewBitmap(R.id.radar, RadarBitmap.render(c, Ribbon.watch(s.days, s.maybe, Settings.maybeIsOff(c), s.now), minOf(widthDp, heightDp).toFloat()))
         v.setContentDescription(R.id.radar, s.description)
         v.setTextViewText(R.id.state, s.stateWord)
         v.setTextColor(R.id.state, s.color)
@@ -601,12 +601,14 @@ object Widgets {
         v.removeAllViews(R.id.listNext)
         val changes = Schedule.changes(s.days, s.now, rows)
         if (changes.isEmpty()) v.addView(R.id.listNext, listRow(c, Palette.LABEL, c.getString(if (s.st == null) CoreR.string.no_schedule_yet else R.string.widget_no_more_changes), null, "", Palette.GREY, Palette.LABEL))
+        // tomorrow's changes have their time in the tomorrow blue (a word would not fit the narrow column)
         for ((i, t) in changes.withIndex()) {
             val off = Schedule.at(s.days, t) == true
+            val tomorrow = t.toLocalDate() != s.today
             v.addView(R.id.listNext, listRow(c, if (off) Palette.RED else Palette.GREEN, "%02d:%02d".format(t.hour, t.minute),
-                if (t.toLocalDate() == s.today) null else c.getString(R.string.widget_tomorrow_short),
+                null,
                 c.getString(R.string.widget_in, Fmt.duration(c, Duration.between(s.now, t).plusSeconds(59))),
-                if (i == 0) Palette.WHITE else Palette.GREY, Palette.LABEL))
+                if (tomorrow) Palette.TOMORROW_LIGHT else if (i == 0) Palette.WHITE else Palette.GREY, Palette.LABEL))
         }
         return v
     }

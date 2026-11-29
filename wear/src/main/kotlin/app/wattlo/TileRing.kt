@@ -29,6 +29,7 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * The day around the tile, built from ProtoLayout arcs. Two layouts, like the day dial in the app:
@@ -334,7 +335,7 @@ object TileRing {
         /** The angle (from the top, clockwise) of the position [pos] of the window, as it is now and as it keeps being. */
         fun angle(pos: Float): DegreesProp {
             val atLayout = pos * dps - since * rate
-            val lift = if (atLayout < 0f) 360f else 0f
+            val lift = if (atLayout <= 0f) 360f else 0f // 0 too: the ring turns on, and the angle must not go below 0
             return DegreesProp.Builder(atLayout + lift)
                 .setDynamicValue(seconds.asFloat().times(-rate).plus(pos * dps + lift)).build()
         }
@@ -349,7 +350,7 @@ object TileRing {
                 inset - 2f,
                 Arc.Builder().setAnchorAngle(angle(w.midnight.toFloat())).setAnchorType(LayoutElementBuilders.ARC_ANCHOR_START)
                     .addContent(
-                        ArcLine.Builder().setLength(degrees((n - w.midnight) * dps)).setThickness(dp(THICKNESS_DP + 4f))
+                        ArcLine.Builder().setLength(degrees((minOf(n, circle) - w.midnight) * dps)).setThickness(dp(THICKNESS_DP + 4f))
                             .setColor(argb(if (known) 0x2460A5FA else 0x10FFFFFF)).setStrokeCap(LayoutElementBuilders.STROKE_CAP_BUTT).build()
                     ).build()
             )
@@ -390,9 +391,9 @@ object TileRing {
             )
         }
 
-        // the hours on the outer edge, every three hours where the hour really is
+        // the hours on the outer edge, every hour where the hour really is (every third one a little brighter)
         val labels = Box.Builder().setWidth(expand()).setHeight(expand())
-        for ((k, hour) in DayLine.hourTicks(w.start, circle, 3)) {
+        for ((k, hour) in DayLine.hourTicks(w.start, circle, 1)) {
             if (k < 2 || k > circle - 2) continue
             val midnightLabel = hour == 0
             labels.addContent(
@@ -401,7 +402,7 @@ object TileRing {
                         ArcAdapter.Builder().setRotateContents(false)
                             .setContent(
                                 Text.Builder().setText("%02d".format(hour))
-                                    .setFontStyle(FontStyle.Builder().setSize(sp(9f)).setColor(argb(if (midnightLabel) Palette.TOMORROW_LIGHT else Palette.LABEL)).build())
+                                    .setFontStyle(FontStyle.Builder().setSize(sp(9f)).setColor(argb(if (midnightLabel) Palette.TOMORROW_LIGHT else if (hour % 3 == 0) Palette.GREY else Palette.LABEL)).build())
                                     .build()
                             ).build()
                     ).build()
@@ -415,6 +416,115 @@ object TileRing {
             Arc.Builder().setAnchorAngle(degrees(0f)).setAnchorType(LayoutElementBuilders.ARC_ANCHOR_CENTER)
                 .addContent(
                     ArcLine.Builder().setLength(degrees(1.6f)).setThickness(dp(THICKNESS_DP + 8f)).setColor(argb(Palette.WHITE))
+                        .setStrokeCap(LayoutElementBuilders.STROKE_CAP_BUTT).build()
+                ).build()
+        )
+        return out
+    }
+
+    /** Height of the tallest dash (an outage) of the arc ribbon, in dp. */
+    const val ARC_BAR_DP = 18f
+    private const val ARC_EDGE_DP = 6f
+
+    /**
+     * The ribbon bent along the bottom of the round tile (the tile version of the app's arc view): the dashes stand on
+     * the outer edge and the height says the state (outage tall, yellow lower, power lowest), tomorrow is outlined inside
+     * a blue band, the hours are written inside the arc. Static: a new layout comes with every half hour.
+     */
+    fun arcRibbon(w: Ribbon.Window, tomorrowLabel: String): List<LayoutElement> {
+        val n = w.slots.size
+        if (n == 0) return emptyList()
+        val span = min(76f, n * 2.1f)                 // half of the angle the ribbon covers
+        val step = 2f * span / n                       // degrees of one slot
+        // angles run clockwise from the top: the bottom is 180, and time flows from the left (larger) to the right
+        fun angle(pos: Float) = 180f + span - pos * step
+        val inset = ARC_EDGE_DP
+        val out = ArrayList<LayoutElement>()
+        val known = w.tomorrowKnown
+        val hollow = if (known) 0xFF0D1723.toInt() else 0xFF101010.toInt() // the band over black, for the inside of an outline
+
+        // the band of tomorrow
+        if (w.midnight in 0 until n) {
+            out += fullBox(
+                inset - 3f,
+                Arc.Builder().setAnchorAngle(degrees(angle(n.toFloat()))).setAnchorType(LayoutElementBuilders.ARC_ANCHOR_START)
+                    .addContent(
+                        ArcLine.Builder().setLength(degrees((n - w.midnight) * step)).setThickness(dp(ARC_BAR_DP + 6f))
+                            .setColor(argb(if (known) 0x2460A5FA else 0x10FFFFFF)).setStrokeCap(LayoutElementBuilders.STROKE_CAP_BUTT).build()
+                    ).build()
+            )
+        }
+
+        // the dashes, last slot first because an arc is drawn clockwise
+        val gap = 1.1f
+        fun height(slot: Ribbon.Slot) = ARC_BAR_DP * when (slot.role) { DialModel.Role.RED -> 1f; DialModel.Role.AMBER -> 0.78f; else -> 0.5f }
+        fun dashes(shrink: Float, colorOf: (Ribbon.Slot) -> Int?, shrinkDp: Float): Arc {
+            val arc = Arc.Builder().setAnchorAngle(degrees(angle(n.toFloat()) + gap / 2f + shrink / 2f)).setAnchorType(LayoutElementBuilders.ARC_ANCHOR_START)
+            for (k in n - 1 downTo 0) {
+                val slot = w.slots[k]
+                val c = colorOf(slot)
+                val h = height(slot) - shrinkDp
+                arc.addContent(
+                    ArcLine.Builder().setLength(degrees(step - gap - shrink)).setThickness(dp(maxOf(h, 0.5f)))
+                        .setColor(argb(c ?: 0)).setStrokeCap(LayoutElementBuilders.STROKE_CAP_BUTT).build()
+                )
+                if (k > 0) arc.addContent(ArcSpacer.Builder().setLength(degrees(gap + shrink)).build())
+            }
+            return arc.build()
+        }
+        out += fullBox(inset, dashes(0f, { slot ->
+            when (slot.kind) {
+                Ribbon.Kind.PAST -> color(slot.role, true)
+                Ribbon.Kind.TODAY -> color(slot.role, false)
+                Ribbon.Kind.TOMORROW -> color(slot.role, false)
+                Ribbon.Kind.UNKNOWN -> Palette.NODATA
+            }
+        }, 0f))
+        // tomorrow and the unknown are outlines: the same dashes again, a little smaller, in the colour of the band
+        out += fullBox(inset + 1f, dashes(0.7f, { slot ->
+            when (slot.kind) { Ribbon.Kind.TOMORROW, Ribbon.Kind.UNKNOWN -> hollow; else -> null }
+        }, 2f))
+
+        // midnight: a blue line across the ribbon
+        if (w.midnight in 1 until n) {
+            out += fullBox(
+                inset - 3f,
+                Arc.Builder().setAnchorAngle(degrees(angle(w.midnight.toFloat()))).setAnchorType(LayoutElementBuilders.ARC_ANCHOR_CENTER)
+                    .addContent(
+                        ArcLine.Builder().setLength(degrees(1.1f)).setThickness(dp(ARC_BAR_DP + 8f)).setColor(argb(Palette.TOMORROW))
+                            .setStrokeCap(LayoutElementBuilders.STROKE_CAP_BUTT).build()
+                    ).build()
+            )
+        }
+
+        // the hours inside the arc, where the hour really is, and the word "tomorrow"
+        fun label(pos: Float, text: String, size: Float, color: Int, bold: Boolean, depth: Float): LayoutElement = fullBox(
+            inset + ARC_BAR_DP + depth,
+            Arc.Builder().setAnchorAngle(degrees(angle(pos))).setAnchorType(LayoutElementBuilders.ARC_ANCHOR_CENTER)
+                .addContent(
+                    ArcAdapter.Builder().setRotateContents(false)
+                        .setContent(
+                            Text.Builder().setText(text)
+                                .setFontStyle(FontStyle.Builder().setSize(sp(size)).setColor(argb(color))
+                                    .setWeight(if (bold) LayoutElementBuilders.FONT_WEIGHT_BOLD else LayoutElementBuilders.FONT_WEIGHT_NORMAL).build())
+                                .build()
+                        ).build()
+                ).build()
+        )
+        for ((k, hour) in DayLine.hourTicks(w.start, n, 3)) {
+            if (k < 2 || k > n - 2) continue
+            out += label(k.toFloat(), "%02d".format(hour), 9f, if (hour == 0) Palette.TOMORROW_LIGHT else Palette.LABEL, hour == 0, 3f)
+        }
+        if (w.midnight in 0 until n && n - w.midnight >= 6) {
+            out += label((w.midnight + n) / 2f, tomorrowLabel.lowercase(), 9f, Palette.TOMORROW_LIGHT, true, 32f)
+        }
+
+        // now: a white line, taller than the dashes
+        out += fullBox(
+            inset - 3f,
+            Arc.Builder().setAnchorAngle(degrees(angle(w.nowPos))).setAnchorType(LayoutElementBuilders.ARC_ANCHOR_CENTER)
+                .addContent(
+                    ArcLine.Builder().setLength(degrees(1.6f)).setThickness(dp(ARC_BAR_DP + 8f)).setColor(argb(Palette.WHITE))
                         .setStrokeCap(LayoutElementBuilders.STROKE_CAP_BUTT).build()
                 ).build()
         )

@@ -17,6 +17,9 @@ object Ribbon {
     const val BEFORE = 6
     const val SLOTS = 30
 
+    /** The watch and the widgets look back further than ahead: 6 h behind the current slot, 9 h ahead (15 h in all). */
+    const val WATCH_BEFORE = 12
+
     /** What a slot is: over (dark), still to come today, tomorrow (outlined in a capsule) or not known. */
     enum class Kind { PAST, TODAY, TOMORROW, UNKNOWN }
 
@@ -46,6 +49,12 @@ object Ribbon {
         days: Map<LocalDate, BooleanArray>, maybe: Map<LocalDate, BooleanArray>, yellowAsOutage: Boolean,
         now: ZonedDateTime, before: Int = BEFORE, count: Int = SLOTS,
     ): Window = build(days, maybe, yellowAsOutage, now, slotStart(now).minusMinutes(30L * before), before, count)
+
+    /** The sliding window of the watch (tiles and app): [WATCH_BEFORE] slots behind, [extra] slots more at the end. */
+    fun watch(
+        days: Map<LocalDate, BooleanArray>, maybe: Map<LocalDate, BooleanArray>, yellowAsOutage: Boolean,
+        now: ZonedDateTime, extra: Int = 0,
+    ): Window = sliding(days, maybe, yellowAsOutage, now, WATCH_BEFORE, SLOTS + extra)
 
     /**
      * The whole day from 00:00 and a tail for tomorrow ([tailSlots] slots after midnight): the phone screen. "Now"
