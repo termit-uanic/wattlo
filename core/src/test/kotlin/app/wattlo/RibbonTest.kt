@@ -139,4 +139,20 @@ class RibbonTest {
         assertEquals(listOf("20:00–24:00"), Ribbon.outageRanges(Ribbon.periods(flags(40..47), null, true)))
         assertTrue(Ribbon.outageRanges(Ribbon.periods(BooleanArray(48), null, true)).isEmpty())
     }
+
+    @Test fun periodsAndChangesAgreeWithTheYellowSetting() {
+        // 18:00-21:00 outage, then a switching (yellow) half hour; "yellow means outage" moves only the end of the outage
+        val raw = IntArray(48).also { for (i in 36..41) it[i] = 1; it[42] = 2 }
+        val maybe = BooleanArray(48) { raw[it] == 2 }
+        for (yellow in listOf(true, false)) {
+            val flags = Store.flagsOf(mapOf(today to raw), yellow)
+            val now = at(15, 0)
+            val periods = Ribbon.periods(flags.getValue(today), maybe, yellow)
+            val fromPeriods = periods.drop(1).map { it.from }.filter { it > Schedule.slotOf(now) }
+            val fromChanges = Schedule.changes(flags, now).map { Schedule.slotOf(it) }
+            assertEquals("yellow=$yellow", fromPeriods, fromChanges)
+            val outage = periods.first { it.off }
+            assertEquals("yellow=$yellow", if (yellow) 7 else 6, outage.to - outage.from)
+        }
+    }
 }

@@ -495,7 +495,7 @@ class MainActivity : Activity() {
             val off = Schedule.at(days, t) == true
             right.addView(row(if (off) Palette.RED else Palette.GREEN, "%02d:%02d".format(t.hour, t.minute),
                 if (t.toLocalDate() == today) null else getString(CoreR.string.event_tomorrow_short),
-                Fmt.duration(this, Duration.between(now, t).plusSeconds(59)), if (i == 0) Palette.WHITE else Palette.GREY, i == 0, Palette.LABEL))
+                getString(CoreR.string.event_in, Fmt.duration(this, Duration.between(now, t).plusSeconds(59))), if (i == 0) Palette.WHITE else Palette.GREY, i == 0, Palette.LABEL))
         }
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
