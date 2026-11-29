@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+"""Picks the screenshots for Google Play from the full set made by store/screenshots.py and numbers them in the order of
+the store page:  store/play/<lang>/phone/1.png ... and store/play/<lang>/wear/1.png ...
+
+  python3 store/make_play_set.py
+
+Phone: 1080x2160 (9:18 fits Google Play's "long side at most twice the short side"). Wear OS: 454x454, square.
+Everything comes from the scenario where tomorrow's schedule is published ('known'); the 'unknown' pictures are kept in
+store/screenshots for the docs and for checking that case, they are not sold on the store page."""
+import os
+import shutil
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+LANGS = ['uk', 'ru', 'en']
+PHONE = ['01-now-ribbon', '02-now-rings', '03-queues', '04-widgets', '05-widgets-large', '06-settings']
+WEAR = ['01-tile-radar', '02-tile-ring', '03-tile-arc', '04-tile-line', '07-app-ribbon', '08-app-ring']
+
+for lang in LANGS:
+    for kind, names in (('phone', PHONE), ('wear', WEAR)):
+        out = os.path.join(ROOT, 'play', lang, kind)
+        shutil.rmtree(out, ignore_errors=True)
+        os.makedirs(out)
+        for i, name in enumerate(names, 1):
+            shutil.copy(os.path.join(ROOT, 'screenshots', lang, 'known', kind, name + '.png'), os.path.join(out, f'{i}.png'))
+        print(os.path.relpath(out, ROOT), len(names))

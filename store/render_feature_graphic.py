@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Draws the Google Play feature graphic (1024x500, PNG without transparency) in Ukrainian, Russian and English.
 
-Uses the real screenshots in store/screenshots (the phone's "Now" screen and the watch tile) and the icon.
+Uses the real screenshots in store/screenshots/<lang>/known (the phone's "Now" screen and the watch's radar tile) and the icon.
   python3 store/render_feature_graphic.py        ->  store/feature-graphic-{uk,ru,en}.png"""
 import os
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
@@ -58,7 +58,7 @@ def draw(lang):
     canvas = background().convert('RGBA')
 
     # the phone: the top of the "Now" screen, bleeding off the bottom edge
-    shot = Image.open(os.path.join(ROOT, 'store/screenshots/phone/01-now.png')).convert('RGB')
+    shot = Image.open(os.path.join(ROOT, f'store/screenshots/{lang}/known/phone/01-now-ribbon.png')).convert('RGB')
     pw = 236
     phone = shot.resize((pw, round(shot.height * pw / shot.width)), Image.LANCZOS)
     frame = Image.new('RGBA', (pw + 12, phone.height + 12), (0, 0, 0, 0))
@@ -67,7 +67,7 @@ def draw(lang):
     paste_with_shadow(canvas, frame, (592, 52))
 
     # the watch: the tile, round
-    tile = Image.open(os.path.join(ROOT, 'store/screenshots/wear/03-tile.png')).convert('RGB')
+    tile = Image.open(os.path.join(ROOT, f'store/screenshots/{lang}/known/wear/01-tile-radar.png')).convert('RGB')
     d = 250
     tile = tile.resize((d, d), Image.LANCZOS).convert('RGBA')
     mask = Image.new('L', (d, d), 0)

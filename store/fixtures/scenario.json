@@ -1,0 +1,35 @@
+{
+  "about": "The one data set every store screenshot is made from (see store/screenshots.py). Times are Kyiv time; slots are half hours. 'off' = no power, 'maybe' = the yellow 'switching' slots. Tomorrow is left out of the 'unknown' scenario.",
+  "clock": { "date": "2026-12-07", "time": "18:25:10", "timezone": "Europe/Kyiv", "fetchedMinutesAgo": 3 },
+  "mainQueue": { "region": "POLTAVA", "queue": "5.2" },
+  "queues": {
+    "POLTAVA:5.2": {
+      "today":    { "off": ["04:00-07:00", "12:00-15:30", "21:30-24:00"], "maybe": ["07:00-07:30", "15:30-16:00"] },
+      "tomorrow": { "off": ["02:00-05:30", "10:00-13:30", "18:00-21:30"], "maybe": ["05:30-06:00", "13:30-14:00", "21:30-22:00"] }
+    },
+    "LVIV:1.2": {
+      "today":    { "off": ["00:00-03:30", "08:00-11:30", "16:00-19:30"], "maybe": ["03:30-04:00", "11:30-12:00", "19:30-20:00"] },
+      "tomorrow": { "off": ["06:00-09:30", "14:00-17:30", "22:00-24:00"], "maybe": ["09:30-10:00", "17:30-18:00"] }
+    },
+    "POLTAVA:2.1": {
+      "today":    { "off": ["02:00-05:30", "10:00-13:30", "20:00-23:30"], "maybe": ["05:30-06:00", "13:30-14:00", "23:30-24:00"] },
+      "tomorrow": { "off": ["04:00-07:30", "12:00-15:30", "20:00-23:30"], "maybe": ["07:30-08:00", "15:30-16:00", "23:30-24:00"] }
+    }
+  },
+  "extraQueues": ["LVIV:1.2", "POLTAVA:2.1"],
+  "labels": {
+    "en": { "POLTAVA:5.2": "Home", "LVIV:1.2": "Parents", "POLTAVA:2.1": "Cottage" },
+    "uk": { "POLTAVA:5.2": "Дім", "LVIV:1.2": "Батьки", "POLTAVA:2.1": "Дача" },
+    "ru": { "POLTAVA:5.2": "Дом", "LVIV:1.2": "Родители", "POLTAVA:2.1": "Дача" }
+  },
+  "phoneSettings": {
+    "string": { "region": "POLTAVA", "queue": "5.2", "source": "WATTLO", "appView": "RIBBON", "extraQueues": "LVIV:1.2,POLTAVA:2.1" },
+    "int": { "appRings": 2, "tileRings": 1, "notifyOff": 10, "notifyOn": 0, "quietFrom": 0, "quietTo": 0 },
+    "boolean": { "appInnerLabels": true, "tileInnerLabels": true, "tileShowNext": true, "maybeOff": false, "notifyTodayChanged": false, "notifyTomorrowNew": false, "push": false }
+  },
+  "watchSettings": {
+    "string": { "region": "POLTAVA", "queue": "5.2", "source": "WATTLO", "appView": "LINE", "extraQueues": "" },
+    "int": { "appRings": 1, "tileRings": 1, "notifyOff": 10, "notifyOn": 0, "quietFrom": 0, "quietTo": 0 },
+    "boolean": { "appInnerLabels": true, "tileInnerLabels": true, "tileShowNext": true, "maybeOff": false, "notifyTodayChanged": false, "notifyTomorrowNew": false, "push": false, "published": true }
+  }
+}
