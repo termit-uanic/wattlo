@@ -39,6 +39,9 @@ open class WattloTileService : TileService() {
     /** The line tile: a window of 12 hours as a row of dashes in the middle, no ring. */
     protected open val lineMode = false
 
+    /** The radar tile: the ring that turns, "now" always at the top (see [TileRing.radar]). */
+    protected open val radarMode = false
+
     /**
      * What one request looks like. It is read once in [onTileRequest] and passed down, not kept in fields of the
      * service: the two tiles and their timelines must not see each other's half-written values.
@@ -140,7 +143,10 @@ open class WattloTileService : TileService() {
                     )
                     .build()
             )
-            .apply { if (!lineMode) ring(days, now, o).forEach { addContent(it) } }
+            .apply {
+                if (radarMode) radar(days, now, o).forEach { addContent(it) }
+                else if (!lineMode) ring(days, now, o).forEach { addContent(it) }
+            }
             .addContent(center(days, st, now, err, fetched, o))
             .build()
     }
@@ -157,6 +163,9 @@ open class WattloTileService : TileService() {
             date, minute, DialModel.hourOf(minute), o.innerLabels
         )
     }
+
+    private fun radar(days: Map<LocalDate, BooleanArray>, now: ZonedDateTime, o: Opts): List<LayoutElement> =
+        TileRing.radar(Ribbon.sliding(days, o.maybe, Settings.maybeIsOff(this), now, count = Ribbon.SLOTS + 1), now)
 
     private fun center(
         days: Map<LocalDate, BooleanArray>,
@@ -235,7 +244,7 @@ open class WattloTileService : TileService() {
             .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
-                    .setPadding(ModifiersBuilders.Padding.Builder().setAll(dp(if (lineMode) 14f else TileRing.centerPaddingDp(o.rings, o.innerLabels))).build())
+                    .setPadding(ModifiersBuilders.Padding.Builder().setAll(dp(if (lineMode) 14f else TileRing.centerPaddingDp(if (radarMode) 1 else o.rings, o.innerLabels))).build())
                     .build()
             )
             .addContent(col.build())
@@ -275,7 +284,7 @@ open class WattloTileService : TileService() {
             .setMaxLines(1)
             .setFontStyle(
                 FontStyle.Builder()
-                    .setSize(sp(if (lineMode) 26f else TileRing.countdownSp(o.rings, o.innerLabels)))
+                    .setSize(sp(if (lineMode) 26f else TileRing.countdownSp(if (radarMode) 1 else o.rings, o.innerLabels)))
                     .setColor(argb(WHITE))
                     .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
                     .build()

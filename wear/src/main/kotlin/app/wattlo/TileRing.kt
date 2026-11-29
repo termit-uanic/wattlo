@@ -25,7 +25,9 @@ import androidx.wear.protolayout.expression.DynamicBuilders.DynamicDuration
 import androidx.wear.protolayout.expression.DynamicBuilders.DynamicInstant
 import androidx.wear.protolayout.expression.DynamicBuilders.DynamicInt32
 import androidx.wear.protolayout.expression.DynamicBuilders.DynamicString
+import java.time.Duration
 import java.time.LocalDate
+import java.time.ZonedDateTime
 import kotlin.math.max
 
 /**
@@ -311,5 +313,111 @@ object TileRing {
                 )
                 .build()
         )
+    }
+
+    /**
+     * The radar ring: "now" is always at the top and the whole circle is the window of the ribbon (3 h behind, 12 h
+     * ahead), so it turns counter-clockwise as time passes. The window [w] holds one slot more than the circle
+     * ([Ribbon.SLOTS] + 1): at the seam the new slot comes in where the oldest one leaves. The watch computes the angles
+     * of every part from the platform time ([w] starts at [Ribbon.Window.start]), so the ring keeps turning between the
+     * half-hour layouts; the slots that are over go dark by themselves, as on the day ring.
+     */
+    fun radar(w: Ribbon.Window, now: ZonedDateTime): List<LayoutElement> {
+        val n = w.slots.size
+        val circle = n - 1
+        val dps = 360f / circle                       // degrees of one slot
+        val rate = dps / 1800f                        // degrees the ring turns in a second
+        val seconds = DynamicInstant.withSecondsPrecision(w.start.toInstant())
+            .durationUntil(DynamicInstant.platformTimeWithSecondsPrecision()).toIntSeconds()
+        val since = Duration.between(w.start, now).seconds.toFloat()
+
+        /** The angle (from the top, clockwise) of the position [pos] of the window, as it is now and as it keeps being. */
+        fun angle(pos: Float): DegreesProp {
+            val atLayout = pos * dps - since * rate
+            val lift = if (atLayout < 0f) 360f else 0f
+            return DegreesProp.Builder(atLayout + lift)
+                .setDynamicValue(seconds.asFloat().times(-rate).plus(pos * dps + lift)).build()
+        }
+
+        val out = ArrayList<LayoutElement>()
+        val inset = LABEL_BAND_DP
+
+        // the capsule of tomorrow behind its dashes
+        if (w.midnight in 0 until n) {
+            val known = w.tomorrowKnown
+            out += fullBox(
+                inset - 2f,
+                Arc.Builder().setAnchorAngle(angle(w.midnight.toFloat())).setAnchorType(LayoutElementBuilders.ARC_ANCHOR_START)
+                    .addContent(
+                        ArcLine.Builder().setLength(degrees((n - w.midnight) * dps)).setThickness(dp(THICKNESS_DP + 4f))
+                            .setColor(argb(if (known) 0x2460A5FA else 0x10FFFFFF)).setStrokeCap(LayoutElementBuilders.STROKE_CAP_BUTT).build()
+                    ).build()
+            )
+        }
+
+        // the dashes: one arc from the first slot, every slot a line and a gap
+        val (line, gap) = dashGeometry(TILE_RADIUS_DP - inset - THICKNESS_DP / 2, dps, dps - 3.5f)
+        val dashes = Arc.Builder().setAnchorAngle(angle(gap / 2f / dps)).setAnchorType(LayoutElementBuilders.ARC_ANCHOR_START)
+        for (k in 0 until n) {
+            val slot = w.slots[k]
+            val normal = color(slot.role, false)
+            val dim = color(slot.role, true)
+            val tomorrow = slot.kind == Ribbon.Kind.TOMORROW
+            val shown = if (tomorrow) (normal and 0x00FFFFFF) or (0xB0 shl 24) else normal
+            val c = when {
+                slot.kind == Ribbon.Kind.UNKNOWN -> argb(0xFF2D323A.toInt())
+                slot.kind == Ribbon.Kind.PAST -> argb(dim)
+                normal != dim -> dynamicColor(shown, seconds.gte((k + 1) * 1800), dim, shown)
+                else -> argb(shown)
+            }
+            dashes.addContent(
+                ArcLine.Builder().setLength(degrees(line)).setThickness(dp(if (tomorrow) THICKNESS_DP - 2f else THICKNESS_DP))
+                    .setColor(c).setStrokeCap(LayoutElementBuilders.STROKE_CAP_ROUND).build()
+            )
+            dashes.addContent(ArcSpacer.Builder().setLength(degrees(gap)).build())
+        }
+        out += fullBox(inset, dashes.build())
+
+        // midnight: a blue stroke across the ring
+        if (w.midnight in 1 until circle) {
+            out += fullBox(
+                inset - 3f,
+                Arc.Builder().setAnchorAngle(angle(w.midnight.toFloat())).setAnchorType(LayoutElementBuilders.ARC_ANCHOR_CENTER)
+                    .addContent(
+                        ArcLine.Builder().setLength(degrees(1.4f)).setThickness(dp(THICKNESS_DP + 6f)).setColor(argb(Palette.TOMORROW))
+                            .setStrokeCap(LayoutElementBuilders.STROKE_CAP_BUTT).build()
+                    ).build()
+            )
+        }
+
+        // the hours on the outer edge, every three hours where the hour really is
+        val labels = Box.Builder().setWidth(expand()).setHeight(expand())
+        for ((k, hour) in DayLine.hourTicks(w.start, circle, 3)) {
+            if (k < 2 || k > circle - 2) continue
+            val midnightLabel = hour == 0
+            labels.addContent(
+                Arc.Builder().setAnchorAngle(angle(k.toFloat())).setAnchorType(LayoutElementBuilders.ARC_ANCHOR_CENTER)
+                    .addContent(
+                        ArcAdapter.Builder().setRotateContents(false)
+                            .setContent(
+                                Text.Builder().setText("%02d".format(hour))
+                                    .setFontStyle(FontStyle.Builder().setSize(sp(9f)).setColor(argb(if (midnightLabel) Palette.TOMORROW_LIGHT else Palette.LABEL)).build())
+                                    .build()
+                            ).build()
+                    ).build()
+            )
+        }
+        out += labels.build()
+
+        // now: a white stroke at the top
+        out += fullBox(
+            inset - 2f,
+            Arc.Builder().setAnchorAngle(degrees(0f)).setAnchorType(LayoutElementBuilders.ARC_ANCHOR_CENTER)
+                .addContent(
+                    ArcLine.Builder().setLength(degrees(1.6f)).setThickness(dp(THICKNESS_DP + 8f)).setColor(argb(Palette.WHITE))
+                        .setStrokeCap(LayoutElementBuilders.STROKE_CAP_BUTT).build()
+                ).build()
+        )
+        return out
     }
 }
