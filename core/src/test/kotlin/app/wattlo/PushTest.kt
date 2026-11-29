@@ -33,4 +33,11 @@ class PushTest {
         assertEquals(0L, JsonSources.wattloUpdatedAt("""{"checkedAt":"2026-11-23T09:46:53Z"}"""))
         assertEquals(0L, JsonSources.wattloUpdatedAt("not json"))
     }
+
+    @Test fun gateStamp_onlyThePushOfTheMainQueueIsJudgedByTheStoredTime() {
+        assertEquals(1_700_000_000_000L, Push.gateStamp(true, 1_700_000_000_000L))
+        assertEquals(0L, Push.gateStamp(false, 1_700_000_000_000L)) // an extra queue: always news
+        // and "always news" is what the gate says for a missing time
+        assertTrue(Refresh.pushIsNews(1_800_000_000_000L, Push.gateStamp(false, 1_700_000_000_000L)))
+    }
 }

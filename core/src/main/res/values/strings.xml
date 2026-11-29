@@ -111,6 +111,7 @@
 
     <!-- Fetch errors -->
     <string name="err_no_connection">No connection</string>
+    <string name="err_unexpected_answer">The source sent something the app does not understand</string>
     <string name="err_blocked">The site blocked the request (HTTP %1$d)</string>
     <string name="err_browser_check">The site requires a browser check</string>
     <string name="err_schedule_not_found">Schedule for queue %1$s not found</string>

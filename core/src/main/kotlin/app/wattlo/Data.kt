@@ -508,8 +508,28 @@ object Settings {
     /** A shared setting was changed here: stamp it and hand it to the other device. */
     private fun touch(c: Context) {
         p(c).edit().putLong("syncTs", System.currentTimeMillis()).apply()
+        if (batchDepth > 0) { batchDirty = true; return }
         SettingsSync.push(c)
         Push.sync(c)
+    }
+
+    private var batchDepth = 0
+    private var batchDirty = false
+
+    /**
+     * Several settings changed in one go (the setup wizard): the other device is told once, at the end, not after each
+     * of them. Main thread only, like the screens that change settings.
+     */
+    fun batch(c: Context, block: () -> Unit) {
+        batchDepth++
+        try { block() } finally {
+            batchDepth--
+            if (batchDepth == 0 && batchDirty) {
+                batchDirty = false
+                SettingsSync.push(c)
+                Push.sync(c)
+            }
+        }
     }
 
     /**
@@ -673,7 +693,9 @@ object Fetcher {
         Store.setError(c, c.getString(e.res, *e.args), extra)
         false
     } catch (e: Exception) {
-        Store.setError(c, e.message ?: e.toString(), extra)
+        // a parser met something it did not expect: the details go to the log, the user gets a sentence that can be read
+        android.util.Log.w("Fetcher", "unexpected answer", e)
+        Store.setError(c, c.getString(R.string.err_unexpected_answer), extra)
         false
     }
 
@@ -770,7 +792,13 @@ object Fetcher {
      * If only the fetch time changed, just the tile is redrawn: it is the only place that shows the time
      * ("updated HH:MM") and it would otherwise disagree with the app until its next hourly rebuild.
      */
-    fun refreshAndNotify(c: Context): Boolean = Http.sharing { refreshAndNotifyShared(c) }
+    fun refreshAndNotify(c: Context): Boolean = synchronized(fetchLock) { Http.sharing { refreshAndNotifyShared(c) } }
+
+    /**
+     * The worker, a push, the refresh button and the settings all end up here, each on a thread of its own. One at a
+     * time: two fetches would read the cache, merge, and write it over each other, and tell the user twice.
+     */
+    private val fetchLock = Any()
 
     private fun refreshAndNotifyShared(c: Context): Boolean {
         val before = Store.snapshot(c)

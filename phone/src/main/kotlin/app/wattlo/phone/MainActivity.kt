@@ -126,8 +126,8 @@ class MainActivity : Activity() {
             addView(column, FrameLayout.LayoutParams(width, WRAP_CONTENT, Gravity.CENTER_HORIZONTAL))
         }
         setContentView(withTabs(scroll, Tab.NOW))
-
-        if (System.currentTimeMillis() - Store.fetchedAt(this) > 2 * 60_000L) refreshNow()
+        // no refresh here: onResume follows at once (and a rotation recreates this too) and asks, gated by the age
+        // of the data and by the pause between attempts
     }
 
     /** A segmented control with one segment per queue (the first is the main one); hidden without extra queues. */

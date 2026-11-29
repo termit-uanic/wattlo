@@ -53,9 +53,17 @@ object Push {
     fun onMessage(c: Context, region: String?, queue: String?, updatedAt: String? = null) {
         val r = Region.entries.firstOrNull { it.slug == region } ?: return
         if (queue == null || topic(r, queue) !in wanted(c)) return
-        Log.i("Push", "changed: ${topic(r, queue)}")
-        Refresh.onPush(c, runCatching { java.time.Instant.parse(updatedAt).toEpochMilli() }.getOrDefault(0L))
+        Log.i("Push", "a followed schedule changed")
+        val stamp = runCatching { java.time.Instant.parse(updatedAt).toEpochMilli() }.getOrDefault(0L)
+        val isMain = topic(r, queue) == topic(Settings.region(c), Settings.queue(c))
+        Refresh.onPush(c, gateStamp(isMain, stamp))
     }
+
+    /**
+     * The time that is compared with what the device already has: the stored time is the one of the main queue's
+     * region, so a push about an extra queue (maybe of another region) must not be judged by it.
+     */
+    internal fun gateStamp(isMain: Boolean, updatedAtMs: Long): Long = if (isMain) updatedAtMs else 0L
 }
 
 class PushService : FirebaseMessagingService() {

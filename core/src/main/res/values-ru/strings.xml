@@ -95,6 +95,7 @@
     <string name="notify_text_now">очередь %1$s</string>
 
     <string name="err_no_connection">Нет соединения</string>
+    <string name="err_unexpected_answer">Источник прислал то, что приложение не понимает</string>
     <string name="err_blocked">Сайт заблокировал запрос (HTTP %1$d)</string>
     <string name="err_browser_check">Сайт требует проверку браузера</string>
     <string name="err_schedule_not_found">График очереди %1$s не найден</string>

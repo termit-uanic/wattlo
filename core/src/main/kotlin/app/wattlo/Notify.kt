@@ -66,6 +66,13 @@ object Notify {
     fun stillValid(days: Map<java.time.LocalDate, BooleanArray>, at: ZonedDateTime, off: Boolean): Boolean =
         Schedule.at(days, at) == off && Schedule.at(days, at.minusMinutes(30)) != off
 
+    /** How much earlier an alarm that cannot be exact is set: it may come late, and the text is worked out when it fires. */
+    internal const val INEXACT_MARGIN_MS = 5 * 60_000L
+
+    /** When to set the alarm for a reminder due at [fireMs]: on time if exact, a little early otherwise (never in the past). */
+    internal fun alarmTime(fireMs: Long, nowMs: Long, exact: Boolean): Long =
+        if (exact) fireMs else maxOf(fireMs - INEXACT_MARGIN_MS, nowMs)
+
     /** Parameters of the alarm that is currently set, to skip a pointless cancel + set with the same values. */
     private const val KEY_SCHEDULED = "scheduled"
 
@@ -82,9 +89,9 @@ object Notify {
             return
         }
         val (fire, off, at) = ev
-        val ms = fire.toInstant().toEpochMilli()
         val atMs = at.toInstant().toEpochMilli()
         val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        val ms = alarmTime(fire.toInstant().toEpochMilli(), System.currentTimeMillis(), exact)
         val key = "$ms|$off|$atMs|$exact"
         // This runs after every refresh, settings change and alarm. If the very same alarm is still pending in
         // the future, there is nothing to do. (After a reboot or an app update the PendingIntent is gone too.)
@@ -225,6 +232,7 @@ object Notify {
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setCategory(android.app.Notification.CATEGORY_STATUS)
+            .setLocalOnly(SettingsSync.watchHasApp(c))
             .build()
         // one notification per kind: a newer change replaces the older one instead of stacking up
         runCatching { c.getSystemService(NotificationManager::class.java).notify(id, n) }
@@ -249,6 +257,7 @@ object Notify {
             .setContentIntent(open)
             .setAutoCancel(true)
             .setCategory(android.app.Notification.CATEGORY_REMINDER)
+            .setLocalOnly(SettingsSync.watchHasApp(c))
             .setTimeoutAfter(java.time.Duration.between(now, at).toMillis().coerceAtLeast(60_000L))
             .build()
         runCatching { c.getSystemService(NotificationManager::class.java).notify(1, n) }

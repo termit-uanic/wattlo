@@ -42,25 +42,39 @@ object SettingsSync {
     fun watchInfo(c: Context, done: (WatchInfo?) -> Unit) {
         runCatching {
             val app = c.applicationContext
+            val report: (WatchInfo?) -> Unit = { info -> if (info != null) rememberWatch(app, info); done(info) }
             Wearable.getCapabilityClient(app).getCapability(WATCH_CAPABILITY, CapabilityClient.FILTER_ALL)
                 .addOnSuccessListener { cap ->
                     // nodes with the app, whether or not they are near right now: changes will reach them later
-                    if (cap.nodes.isNotEmpty()) return@addOnSuccessListener done(WatchInfo(WatchState.READY, cap.nodes.map { it.id }))
+                    if (cap.nodes.isNotEmpty()) return@addOnSuccessListener report(WatchInfo(WatchState.READY, cap.nodes.map { it.id }))
                     Wearable.getNodeClient(app).connectedNodes
                         .addOnSuccessListener { nodes ->
-                            done(WatchInfo(if (nodes.isEmpty()) WatchState.NONE else WatchState.NO_APP, nodes.map { it.id }))
+                            report(WatchInfo(if (nodes.isEmpty()) WatchState.NONE else WatchState.NO_APP, nodes.map { it.id }))
                         }
-                        .addOnFailureListener { done(null) }
+                        .addOnFailureListener { report(null) }
                 }
-                .addOnFailureListener { done(null) }
+                .addOnFailureListener { report(null) }
         }.onFailure { done(null) }
     }
+
+    private fun watchPrefs(c: Context) = c.getSharedPreferences("watch", Context.MODE_PRIVATE)
+
+    private fun rememberWatch(c: Context, info: WatchInfo) {
+        watchPrefs(c).edit().putBoolean("hasApp", info.state == WatchState.READY).apply()
+    }
+
+    /**
+     * Whether the last look at the paired watches found this app on one of them (phone only). Then the watch makes
+     * its own reminders, and the phone keeps its notifications to itself: otherwise they are bridged to the watch
+     * and the wrist shows each one twice.
+     */
+    fun watchHasApp(c: Context): Boolean = !Settings.isWatch && watchPrefs(c).getBoolean("hasApp", false)
 
     /** Send the current shared settings to the other device. */
     fun push(c: Context) {
         runCatching {
             val v = Settings.synced(c)
-            Log.i(TAG, "push queue=${v.queue} ts=${Settings.syncTs(c)}")
+            Log.i(TAG, "push ts=${Settings.syncTs(c)}")
             val req = PutDataMapRequest.create(PATH).also {
                 it.dataMap.putLong("ts", Settings.syncTs(c))
                 it.dataMap.putString("region", v.region)
@@ -117,7 +131,7 @@ object SettingsSync {
             m.getString("wearAppView", AppView.RING.name),
         )
         val dataChanged = Settings.applySynced(app, v, m.getLong("ts")) ?: return
-        Log.i(TAG, "applied queue=${v.queue} ts=${m.getLong("ts")} (source/queue changed: $dataChanged)")
+        Log.i(TAG, "applied ts=${m.getLong("ts")} (source/queue changed: $dataChanged)")
         Fetcher.notifyAll(app) // redraw the surfaces, re-plan the reminders
         if (dataChanged) {
             ScheduleSync.pull(app) // the phone may have sent the schedule of the new queue already

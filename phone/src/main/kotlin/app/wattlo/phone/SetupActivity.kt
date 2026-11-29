@@ -340,18 +340,21 @@ class SetupActivity : Activity() {
     }
 
     private fun finishSetup() {
-        applyQueues()
         val rings = if (look == 0) 1 else 2
         val inner = look != 1
-        Settings.setAppRings(this, rings)
-        Settings.setAppInnerLabels(this, inner)
-        if (sameOnWatch) {
-            Settings.setTileRings(this, rings)
-            Settings.setTileInnerLabels(this, inner)
-            Settings.setWearAppRings(this, rings)
-            Settings.setWearAppInnerLabels(this, inner)
+        // one message to the watch for all of it, not one per setting
+        Settings.batch(this) {
+            applyQueues()
+            Settings.setAppRings(this, rings)
+            Settings.setAppInnerLabels(this, inner)
+            if (sameOnWatch) {
+                Settings.setTileRings(this, rings)
+                Settings.setTileInnerLabels(this, inner)
+                Settings.setWearAppRings(this, rings)
+                Settings.setWearAppInnerLabels(this, inner)
+            }
+            Settings.setNotify(this, off = leadOff, on = leadOn)
         }
-        Settings.setNotify(this, off = leadOff, on = leadOn)
         markDone(this)
         Fetcher.notifyAll(this) // the widgets, the reminders
         finish()

@@ -95,6 +95,7 @@
     <string name="notify_text_now">черга %1$s</string>
 
     <string name="err_no_connection">Немає з\'єднання</string>
+    <string name="err_unexpected_answer">Джерело надіслало те, чого застосунок не розуміє</string>
     <string name="err_blocked">Сайт заблокував запит (HTTP %1$d)</string>
     <string name="err_browser_check">Сайт вимагає перевірку браузера</string>
     <string name="err_schedule_not_found">Графік черги %1$s не знайдено</string>

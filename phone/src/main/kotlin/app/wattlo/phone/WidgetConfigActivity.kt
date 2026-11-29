@@ -46,6 +46,8 @@ class WidgetConfigActivity : Activity() {
         // until "Done" the widget is not added (or not changed)
         setResult(RESULT_CANCELED, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id))
         if (id == AppWidgetManager.INVALID_APPWIDGET_ID) return finish()
+        // this screen is exported (the launcher opens it): any other app could name any id, so only a widget of ours counts
+        if (AppWidgetManager.getInstance(this).getAppWidgetInfo(id)?.provider?.packageName != packageName) return finish()
         queue = Widgets.queueOf(this, id)
         bg = Widgets.bgOf(this, id)
         opacity = Widgets.opacityOf(this, id)

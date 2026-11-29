@@ -11,6 +11,7 @@ class PhoneApp : Application() {
         // the phone screen is big: draw two rings of 12 hours until the user picks otherwise
         Settings.appRingsDefault = 2
         SettingsSync.pull(this)
+        SettingsSync.watchInfo(this) { } // remembers whether a watch has the app: its notifications stay on the phone
         // the widgets follow the schedule, the fetch time and the settings like the screens do
         Surfaces.onChange = { c -> Widgets.updateAll(c) }
         Surfaces.onFetched = { c -> Widgets.updateAll(c) }

@@ -67,7 +67,8 @@ class MainActivity : Activity() {
     private var shownSlot = ""
 
     private fun slotKey(now: ZonedDateTime) =
-        "${now.toLocalDate()}#${Schedule.slotOf(now)}#${Store.fetchedAt(this)}#${Store.error(this)}#${Settings.appView(this)}"
+        "${now.toLocalDate()}#${Schedule.slotOf(now)}#${Store.fetchedAt(this)}#${Store.error(this)}#${Settings.appView(this)}#" +
+            "${Settings.appRings(this)}#${Settings.appInnerLabels(this)}#${Settings.maybeIsOff(this)}#${Settings.mainLabel(this)}"
 
     private val tick = object : Runnable {
         override fun run() {
