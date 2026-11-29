@@ -65,7 +65,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:adjustViewBounds="true"
-            android:importantForAccessibility="no"
+            android:importantForAccessibility="yes"
             android:scaleType="fitCenter" />
     </LinearLayout>
 </FrameLayout>

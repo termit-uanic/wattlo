@@ -150,7 +150,7 @@
     <string name="tile_labels_both">Outside and inside (0–24)</string>
     <string name="app_rings_title">Ring in the app</string>
     <string name="app_labels_title">App hour labels (two rings)</string>
-    <string name="tile_next_title">Tile: how long the next phase lasts</string>
+    <string name="tile_next_title">Tiles and widgets: how long the next phase lasts</string>
     <string name="push_setting">Instant schedule updates (push via Google)</string>
     <string name="app_view_title">Schedule view</string>
     <string name="view_ring">Ring</string>

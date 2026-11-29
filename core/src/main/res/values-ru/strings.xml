@@ -129,7 +129,7 @@
     <string name="tile_labels_both">Снаружи и внутри (0–24)</string>
     <string name="app_rings_title">Кольцо в приложении</string>
     <string name="app_labels_title">Подписи часов в приложении (два кольца)</string>
-    <string name="tile_next_title">На тайле: сколько длится следующая фаза</string>
+    <string name="tile_next_title">Тайлы и виджеты: сколько продлится следующая фаза</string>
     <string name="push_setting">Мгновенные обновления графика (push через Google)</string>
     <string name="app_view_title">Вид графика</string>
     <string name="view_ring">Кольцо</string>

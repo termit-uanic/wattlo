@@ -19,6 +19,7 @@ import app.wattlo.Settings
 import app.wattlo.Store
 import app.wattlo.Ribbon
 import app.wattlo.RibbonStyle
+import app.wattlo.RibbonText
 import app.wattlo.core.R as CoreR
 import java.time.Duration
 import java.time.ZonedDateTime
@@ -230,6 +231,9 @@ object Widgets {
         /** Minutes without power tomorrow, or null while there is no schedule for it. */
         val tomorrowOff: Int? = days[tomorrowDate]?.let { f -> Ribbon.periods(f, maybe[tomorrowDate], yellow).filter { it.off }.sumOf { it.minutes } }
 
+        /** The day said in words, for the screen reader that cannot see the pictures. */
+        val description: String = RibbonText.describe(c, days, maybe, Settings.maybeIsOff(c), now)
+
         /** The ribbon of this reading as a bitmap [widthDp] wide. */
         fun ribbon(widthDp: Float, style: RibbonStyle, before: Int = Ribbon.BEFORE, count: Int = Ribbon.SLOTS): android.graphics.Bitmap =
             RibbonBitmap.render(c, Ribbon.sliding(days, maybe, yellow, now, before, count), widthDp, style)
@@ -352,6 +356,7 @@ object Widgets {
         // the ribbon of the next hours under the text, if there is room for it
         val room = heightDp >= 90
         if (room) v.setImageViewBitmap(R.id.ribbon, s.ribbon((widthDp - 28).coerceAtLeast(90).toFloat(), RibbonStyle(barDp = 12f, chips = false, ticks = false), before = 2, count = 20))
+        if (room) v.setContentDescription(R.id.ribbon, s.description)
         v.setViewVisibility(R.id.ribbon, if (room) android.view.View.VISIBLE else android.view.View.GONE)
         return v
     }
@@ -503,6 +508,7 @@ object Widgets {
         // what fits: the totals need about 190 dp, the names of the days about 150 dp
         val full = heightDp >= 190
         v.setImageViewBitmap(R.id.ribbon, s.ribbon((widthDp - 28).coerceAtLeast(160).toFloat(), RibbonStyle(barDp = if (full) 30f else 22f, chips = heightDp >= 150)))
+        v.setContentDescription(R.id.ribbon, s.description)
         v.setViewVisibility(R.id.stats, if (full) android.view.View.VISIBLE else android.view.View.GONE)
         if (full) stats(c, v, s)
         val rows = ((heightDp - 215) / 22).coerceIn(0, 5)
@@ -530,6 +536,7 @@ object Widgets {
     private fun radar(c: Context, s: Snapshot, widthDp: Int, heightDp: Int): RemoteViews {
         val v = RemoteViews(c.packageName, R.layout.widget_radar)
         v.setImageViewBitmap(R.id.radar, RadarBitmap.render(c, Ribbon.sliding(s.days, s.maybe, Settings.maybeIsOff(c), s.now), minOf(widthDp, heightDp).toFloat()))
+        v.setContentDescription(R.id.radar, s.description)
         v.setTextViewText(R.id.state, s.stateWord)
         v.setTextColor(R.id.state, s.color)
         v.setTextViewText(R.id.countdown, s.countdown)
@@ -547,6 +554,7 @@ object Widgets {
         v.setTextViewText(R.id.countdown, s.countdown)
         v.setTextColor(R.id.countdown, s.color)
         v.setImageViewBitmap(R.id.ribbon, s.ribbon((widthDp - 28).coerceAtLeast(160).toFloat(), RibbonStyle(barDp = 22f)))
+        v.setContentDescription(R.id.ribbon, s.description)
         return v
     }
 
@@ -568,6 +576,7 @@ object Widgets {
         val v = RemoteViews(c.packageName, R.layout.widget_horizon)
         header(v, s)
         v.setImageViewBitmap(R.id.ribbon, s.ribbon((widthDp - 28).coerceAtLeast(160).toFloat(), RibbonStyle(barDp = 26f)))
+        v.setContentDescription(R.id.ribbon, s.description)
         val rows = ((heightDp - 150) / 24).coerceIn(3, 9)
         val cur = Schedule.slotOf(s.now)
         val dim = 0xFF4F565F.toInt()
