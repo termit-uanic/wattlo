@@ -66,4 +66,31 @@ class DayLineTest {
         assertEquals(AppView.RING, AppView.of("nope", AppView.PHONE))
         assertEquals(AppView.RING, AppView.of(null, AppView.PHONE))
     }
+
+    @Test fun hourTicks_standOnTheRealHour_whetherTheWindowStartsOnAWholeOrAHalfHour() {
+        // 08:00 .. 20:00: 09:00 is slot 2, 12:00 slot 8, 15:00 slot 14, 18:00 slot 20
+        assertEquals(listOf(2 to 9, 8 to 12, 14 to 15, 20 to 18), DayLine.hourTicks(at(8, 0)))
+        // 08:30 .. 20:30: every tick moves one slot closer to the start
+        assertEquals(listOf(1 to 9, 7 to 12, 13 to 15, 19 to 18), DayLine.hourTicks(at(8, 30)))
+    }
+
+    @Test fun tickLabel_showsTheMinutesOnlyOffTheHour() {
+        assertEquals("18", DayLine.tickLabel(at(18, 0)))
+        assertEquals("00:30", DayLine.tickLabel(at(0, 30)))
+        assertEquals("06:30", DayLine.tickLabel(at(6, 30)))
+    }
+
+    @Test fun windowStart_isBeforeTheCurrentSlot() {
+        assertEquals(at(8, 0), DayLine.windowStart(at(11, 20)))   // 11:00 slot, 6 slots back
+        assertEquals(at(8, 30), DayLine.windowStart(at(11, 40)))
+    }
+
+    @Test fun slotWidthDp_isFullOnABigScreenAndShrinksOnASmallOne() {
+        assertEquals(DayLine.FULL_SLOT_DP, DayLine.slotWidthDp(240), 0.001f)
+        val small = DayLine.slotWidthDp(192)
+        assertTrue(small < DayLine.FULL_SLOT_DP && small >= DayLine.MIN_SLOT_DP)
+        // the row fits inside the padding on that screen
+        assertTrue(24 * small + 23 * DayLine.SLOT_GAP_DP <= 192 - 2 * 14f)
+        assertEquals(DayLine.MIN_SLOT_DP, DayLine.slotWidthDp(100), 0.001f)
+    }
 }

@@ -184,6 +184,7 @@ class MainActivity : Activity() {
         thread {
             Fetcher.refreshAndNotify(applicationContext)
             runOnUiThread {
+                if (isDestroyed) return@runOnUiThread // the screen was closed while the request ran
                 busy = false
                 refreshBtn.alpha = 1f
                 render()

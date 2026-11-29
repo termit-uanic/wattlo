@@ -71,7 +71,7 @@ The screenshots were taken on emulators (a Pixel 8 with Android 14 and a Wear OS
 
 **Phone**
 - **Now**: the state and the countdown, the day ring (one ring of 24 hours or two of 12), the list of outages for today and tomorrow.
-- **Queues**: the main queue (the one the watch, the widgets and the reminders use) and up to 11 extra ones, to see the state of several queues at once.
+- **Queues**: the main queue (the one the watch, the widgets and the reminders use) and up to 8 extra ones, to see the state of several queues at once.
 - **Widgets**: three sizes: the state, the state with a ring, today and tomorrow. Each widget has its own settings: the queue, the background (dark, tinted by the state, transparent) with an opacity slider, the rings and the hour numbers.
 - **Settings**: the region, the source, the queue, the rule for yellow slots, notifications, and also how the tile and the app look on the watch.
 - The settings shared by the watch and the phone are synchronised between them; each device downloads the schedule itself.

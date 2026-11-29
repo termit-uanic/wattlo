@@ -39,25 +39,36 @@ open class WattloTileService : TileService() {
     /** The line tile: a window of 12 hours as a row of dashes in the middle, no ring. */
     protected open val lineMode = false
 
-    private var queue = ""
-    private var maybe: Map<LocalDate, BooleanArray> = emptyMap()
-    private var stale = false
-    private var rings = 1
-    private var innerLabels = true
-    private var showNext = true
+    /**
+     * What one request looks like. It is read once in [onTileRequest] and passed down, not kept in fields of the
+     * service: the two tiles and their timelines must not see each other's half-written values.
+     */
+    private class Opts(
+        val queue: String,
+        val maybe: Map<LocalDate, BooleanArray>,
+        val stale: Boolean,
+        val rings: Int,
+        val innerLabels: Boolean,
+        val showNext: Boolean,
+        /** Width of one dash of the window row, in dp (smaller on a small screen). */
+        val slotDp: Float,
+    )
 
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
         Refresh.ifStale(this)
 
         val days = Store.load(this, Settings.maybeIsOff(this))
-        stale = Store.isStale(this)
-        maybe = Store.loadMaybe(this)
         val err = Store.error(this)
         val fetched = Store.fetchedAt(this)
-        queue = Settings.queue(this) + Settings.mainLabel(this).let { if (it.isEmpty()) "" else " · " + it.uppercase() }
-        rings = Settings.tileRings(this)
-        innerLabels = Settings.tileInnerLabels(this)
-        showNext = Settings.tileShowNext(this)
+        val o = Opts(
+            queue = Settings.queue(this) + Settings.mainLabel(this).let { if (it.isEmpty()) "" else " · " + it.uppercase() },
+            maybe = Store.loadMaybe(this),
+            stale = Store.isStale(this),
+            rings = Settings.tileRings(this),
+            innerLabels = Settings.tileInnerLabels(this),
+            showNext = Settings.tileShowNext(this),
+            slotDp = DayLine.slotWidthDp(requestParams.deviceConfiguration.screenWidthDp),
+        )
         val start = ZonedDateTime.now(Schedule.ZONE).truncatedTo(ChronoUnit.MINUTES)
         // Half-hour slot boundaries: within a slot only the countdown changes, and the watch computes it.
         val firstBoundary = start.truncatedTo(ChronoUnit.HOURS).plusMinutes(if (start.minute >= 30) 60 else 30)
@@ -70,7 +81,7 @@ open class WattloTileService : TileService() {
                 TimelineBuilders.TimelineEntry.Builder()
                     .setLayout(
                         LayoutElementBuilders.Layout.Builder()
-                            .setRoot(render(days, t, err, fetched))
+                            .setRoot(render(days, t, err, fetched, o))
                             .build()
                     )
                     .setValidity(
@@ -104,6 +115,7 @@ open class WattloTileService : TileService() {
         now: ZonedDateTime,
         err: String?,
         fetched: Long,
+        o: Opts,
     ): LayoutElement {
         val st = Schedule.status(days, now)
         return Box.Builder()
@@ -128,8 +140,8 @@ open class WattloTileService : TileService() {
                     )
                     .build()
             )
-            .apply { if (!lineMode) ring(days, now).forEach { addContent(it) } }
-            .addContent(center(days, st, now, err, fetched))
+            .apply { if (!lineMode) ring(days, now, o).forEach { addContent(it) } }
+            .addContent(center(days, st, now, err, fetched, o))
             .build()
     }
 
@@ -137,12 +149,12 @@ open class WattloTileService : TileService() {
      * The day around the tile (one ring of 24 h or two of 12 h, by the setting): slots that are over are dark,
      * yellow slots follow the "yellow slots" setting.
      */
-    private fun ring(days: Map<LocalDate, BooleanArray>, now: ZonedDateTime): List<LayoutElement> {
+    private fun ring(days: Map<LocalDate, BooleanArray>, now: ZonedDateTime, o: Opts): List<LayoutElement> {
         val date = now.toLocalDate()
         val minute = now.hour * 60 + now.minute
         return TileRing.layers(
-            rings, days[date], maybe[date], Schedule.slotOf(now), Settings.maybeIsOff(this),
-            date, minute, DialModel.hourOf(minute), innerLabels
+            o.rings, days[date], o.maybe[date], Schedule.slotOf(now), Settings.maybeIsOff(this),
+            date, minute, DialModel.hourOf(minute), o.innerLabels
         )
     }
 
@@ -152,10 +164,11 @@ open class WattloTileService : TileService() {
         now: ZonedDateTime,
         err: String?,
         fetched: Long,
+        o: Opts,
     ): LayoutElement {
         val col = Column.Builder()
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-            .addContent(text(getString(R.string.queue_upper, queue), 11f, LABEL, bold = true))
+            .addContent(text(getString(R.string.queue_upper, o.queue), 11f, LABEL, bold = true))
             .addContent(gap(3f))
 
         if (st == null) {
@@ -170,7 +183,7 @@ open class WattloTileService : TileService() {
                 .addContent(gap(2f))
                 .addContent(text(getString(R.string.tile_tap_to_open), 11f, LABEL))
         } else {
-            val switching = Schedule.at(maybe, now) == true
+            val switching = Schedule.at(o.maybe, now) == true
             val color = when { switching -> AMBER; st.off -> RED; else -> GREEN }
             val title = getString(
                 when { switching -> R.string.state_switching_upper; st.off -> R.string.state_off_upper; else -> R.string.state_on_upper }
@@ -178,9 +191,9 @@ open class WattloTileService : TileService() {
             col.addContent(text(title, 13f, color, bold = true))
                 .addContent(gap(2f))
                 .addContent(
-                    countdown(st, now)
+                    countdown(st, now, o)
                 )
-            if (lineMode) col.addContent(gap(6f)).addContent(windowRow(days, now)).addContent(gap(2f)).addContent(windowTicks(now))
+            if (lineMode) col.addContent(gap(6f)).addContent(windowRow(days, now, o)).addContent(gap(2f)).addContent(windowTicks(now, o))
             col.addContent(gap(2f))
                 .addContent(
                     text(
@@ -196,7 +209,7 @@ open class WattloTileService : TileService() {
                     )
                 )
             // how long the next phase lasts, as in the app: "then 1h without power" / "then 3h with power"
-            st.nextLen?.takeIf { showNext && !lineMode }?.let {
+            st.nextLen?.takeIf { o.showNext && !lineMode }?.let {
                 val len = (if (st.nextEndIsMinimum) "≥ " else "") + Fmt.duration(this, it)
                 col.addContent(gap(1f))
                     .addContent(
@@ -209,7 +222,7 @@ open class WattloTileService : TileService() {
             val t = java.time.Instant.ofEpochMilli(fetched).atZone(Schedule.ZONE)
             col.addContent(gap(3f))
                 .addContent(
-                    if (err != null || stale) {
+                    if (err != null || o.stale) {
                         val from = if (t.toLocalDate() == now.toLocalDate()) hhmm(t) else t.format(DDHHMM)
                         text(getString(R.string.tile_data_from, from), 10f, AMBER)
                     } else text(getString(R.string.tile_updated, hhmm(t)), 10f, LABEL)
@@ -221,7 +234,7 @@ open class WattloTileService : TileService() {
             .setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
             .setModifiers(
                 ModifiersBuilders.Modifiers.Builder()
-                    .setPadding(ModifiersBuilders.Padding.Builder().setAll(dp(if (lineMode) 14f else TileRing.centerPaddingDp(rings, innerLabels))).build())
+                    .setPadding(ModifiersBuilders.Padding.Builder().setAll(dp(if (lineMode) 14f else TileRing.centerPaddingDp(o.rings, o.innerLabels))).build())
                     .build()
             )
             .addContent(col.build())
@@ -232,7 +245,7 @@ open class WattloTileService : TileService() {
      * Large "2h 17m" / "5h" / "34m" countdown (localized units) as dynamic text (minutes rounded up, +59 s).
      * Older renderers without support show the static value as of the layout start.
      */
-    private fun countdown(st: Schedule.Status, now: ZonedDateTime): LayoutElement {
+    private fun countdown(st: Schedule.Status, now: ZonedDateTime, o: Opts): LayoutElement {
         val pre = if (st.changeIsMinimum) "≥ " else ""
         val dur = DynamicInstant.platformTimeWithSecondsPrecision()
             .durationUntil(DynamicInstant.withSecondsPrecision(st.changeAt.toInstant().plusSeconds(59)))
@@ -261,7 +274,7 @@ open class WattloTileService : TileService() {
             .setMaxLines(1)
             .setFontStyle(
                 FontStyle.Builder()
-                    .setSize(sp(if (lineMode) 30f else TileRing.countdownSp(rings, innerLabels)))
+                    .setSize(sp(if (lineMode) 30f else TileRing.countdownSp(o.rings, o.innerLabels)))
                     .setColor(argb(WHITE))
                     .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
                     .build()
@@ -274,8 +287,8 @@ open class WattloTileService : TileService() {
      * The 12-hour window as dashes, 3 h behind now and 9 h ahead (a whole day would be too thin on a watch): what is
      * over is dark and the dash of the current half hour is taller and outlined in white.
      */
-    private fun windowRow(days: Map<LocalDate, BooleanArray>, now: ZonedDateTime): LayoutElement {
-        val roles = DayLine.windowRoles(days, maybe, Settings.maybeIsOff(this), now)
+    private fun windowRow(days: Map<LocalDate, BooleanArray>, now: ZonedDateTime, o: Opts): LayoutElement {
+        val roles = DayLine.windowRoles(days, o.maybe, Settings.maybeIsOff(this), now)
         val row = Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
         for ((i, role) in roles.withIndex()) {
             val past = i < DayLine.WINDOW_BEFORE
@@ -288,7 +301,7 @@ open class WattloTileService : TileService() {
             }
             if (i > 0) row.addContent(Spacer.Builder().setWidth(dp(1f)).build())
             row.addContent(
-                Box.Builder().setWidth(dp(6.5f)).setHeight(dp(if (cur) 26f else 20f))
+                Box.Builder().setWidth(dp(o.slotDp)).setHeight(dp(if (cur) 26f else 20f))
                     .setModifiers(
                         ModifiersBuilders.Modifiers.Builder()
                             .setBackground(
@@ -306,12 +319,14 @@ open class WattloTileService : TileService() {
         return row.build()
     }
 
-    /** The hours under the window: its start, middle and end. */
-    private fun windowTicks(now: ZonedDateTime): LayoutElement {
-        val first = now.withMinute(if (now.minute >= 30) 30 else 0).withSecond(0).withNano(0)
-            .minusMinutes(30L * DayLine.WINDOW_BEFORE)
-        fun h(k: Int) = text("%02d".format(first.plusMinutes(30L * k).hour), 10f, LABEL)
-        return Row.Builder().setWidth(dp(24 * 6.5f + 23f))
+    /**
+     * The times under the window: its start, middle and end. The window starts at a half hour as often as at a whole
+     * one, and a label is only true where it stands: those times are written with their minutes ("18:30").
+     */
+    private fun windowTicks(now: ZonedDateTime, o: Opts): LayoutElement {
+        val first = DayLine.windowStart(now)
+        fun h(k: Int) = text(DayLine.tickLabel(first.plusMinutes(30L * k)), 10f, LABEL)
+        return Row.Builder().setWidth(dp(DayLine.WINDOW_SLOTS * o.slotDp + (DayLine.WINDOW_SLOTS - 1) * DayLine.SLOT_GAP_DP))
             .addContent(h(0))
             .addContent(Spacer.Builder().setWidth(expand()).build())
             .addContent(h(12))

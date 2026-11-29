@@ -8,7 +8,6 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.os.Build
 import android.os.Bundle
 import android.widget.RemoteViews
 import app.wattlo.Extra
@@ -72,8 +71,17 @@ class EventsWidget : WidgetProviderBase()
 /** The minute tick: redraws the widgets so that the countdown is always right, and plans the next tick. */
 class WidgetTickReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) {
-        Widgets.updateAll(c)
-        Refresh.ifStale(c) // a widget is for fresh information: do not wait for the periodic job if it is late
+        // Drawing the rings and bars takes a while: not on the main thread. goAsync keeps the process until done.
+        val pending = goAsync()
+        val app = c.applicationContext
+        kotlin.concurrent.thread(name = "widget-tick") {
+            try {
+                Widgets.updateAll(app)
+                Refresh.ifStale(app) // a widget is for fresh information: do not wait for the periodic job if it is late
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }
 
@@ -489,15 +497,14 @@ object Widgets {
     )
 
     /**
-     * An alarm at the start of the next minute. It is not a waking alarm: while the screen is off nobody looks at
-     * the widget, and the first thing after waking up is the overdue tick, so the widget is right when it is seen.
+     * An alarm at the start of the next minute. It is neither a waking alarm (while the screen is off nobody looks
+     * at the widget, and the first thing after waking up is the overdue tick, so the widget is right when it is
+     * seen) nor an exact one: a widget that is a few seconds late harms nobody, and exact alarms are kept for the
+     * reminders, where the time matters.
      */
     private fun scheduleTick(c: Context) {
-        val am = c.getSystemService(AlarmManager::class.java)
         val at = (System.currentTimeMillis() / 60_000 + 1) * 60_000 + 300
-        val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
-        if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC, at, tickIntent(c))
-        else am.setAndAllowWhileIdle(AlarmManager.RTC, at, tickIntent(c))
+        c.getSystemService(AlarmManager::class.java).set(AlarmManager.RTC, at, tickIntent(c))
     }
 
     private fun cancelTick(c: Context) {

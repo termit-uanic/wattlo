@@ -63,7 +63,7 @@ class QueuesActivity : Activity() {
             refreshing = true
             thread {
                 Fetcher.refreshAndNotify(applicationContext)
-                runOnUiThread { refreshing = false; render() }
+                runOnUiThread { if (!isDestroyed) { refreshing = false; render() } }
             }
         }
     }

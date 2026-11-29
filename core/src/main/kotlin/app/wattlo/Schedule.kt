@@ -64,13 +64,15 @@ object Schedule {
     }
 
     /** Interval list to 48 flags; null if the day is not fully covered. */
-    private fun intervals(json: String): BooleanArray? {
+    internal fun intervals(json: String): BooleanArray? {
         val flags = BooleanArray(SLOTS)
         val seen = BooleanArray(SLOTS)
         for (m in BZ_ITEM_RE.findAll(json)) {
             val (fh, fm, th, tm, state) = m.destructured
             val from = fh.toInt() * 2 + fm.toInt() / 30
-            val to = (th.toInt() * 2 + tm.toInt() / 30).coerceAtMost(SLOTS)
+            var to = (th.toInt() * 2 + tm.toInt() / 30).coerceAtMost(SLOTS)
+            // the last interval of a day may end at "00:00" (midnight) instead of "24:00"
+            if (to == 0 && from > 0) to = SLOTS
             val off = !state.equals("ON", ignoreCase = true)
             for (s in from until to) if (s in 0 until SLOTS) { flags[s] = off; seen[s] = true }
         }

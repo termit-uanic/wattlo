@@ -29,6 +29,39 @@ object DayLine {
         }
     }
 
+    /** The first slot of the window that [windowRoles] draws: [before] slots before the one [now] is in. */
+    fun windowStart(now: ZonedDateTime, before: Int = WINDOW_BEFORE): ZonedDateTime = slotStart(now).minusMinutes(30L * before)
+
+    /**
+     * Where the whole hours that are multiples of [everyHours] fall in a window of [count] slots starting at [first]:
+     * the slot number (the tick stands at its start) and the hour. The window starts at a half hour as often as at
+     * a whole one, so labels are put where the hour really is, not at a fixed slot.
+     */
+    fun hourTicks(first: ZonedDateTime, count: Int = WINDOW_SLOTS, everyHours: Int = 3): List<Pair<Int, Int>> =
+        (0..count).mapNotNull { k ->
+            val t = first.plusMinutes(30L * k)
+            if (t.minute == 0 && t.hour % everyHours == 0) k to t.hour else null
+        }
+
+    /** A time under a bar whose position is fixed: just the hour on the hour, "18:30" otherwise. */
+    fun tickLabel(t: ZonedDateTime): String =
+        if (t.minute == 0) "%02d".format(t.hour) else "%02d:%02d".format(t.hour, t.minute)
+
+    /**
+     * Width of one slot of the window on a tile, in dp: [FULL_SLOT_DP] unless the screen is so small that the row
+     * (24 slots and the gaps between them, inside the tile's padding) would not fit.
+     */
+    fun slotWidthDp(screenWidthDp: Int, paddingDp: Float = 14f): Float {
+        val gaps = (WINDOW_SLOTS - 1) * SLOT_GAP_DP
+        val room = screenWidthDp - 2 * paddingDp - EDGE_MARGIN_DP
+        return ((room - gaps) / WINDOW_SLOTS).coerceIn(MIN_SLOT_DP, FULL_SLOT_DP)
+    }
+
+    const val FULL_SLOT_DP = 6.5f
+    const val MIN_SLOT_DP = 4f
+    const val SLOT_GAP_DP = 1f
+    private const val EDGE_MARGIN_DP = 8f // the row is below the middle of a round screen, where it is narrower
+
     /** One stretch of the same state; [open] means the data ends there, so the state may well go on. */
     data class Phase(val off: Boolean, val from: ZonedDateTime, val to: ZonedDateTime, val open: Boolean)
 

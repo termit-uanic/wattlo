@@ -89,4 +89,12 @@ class SettingsSyncTest {
         assertEquals("1", ok.copy(region = Region.CHERNIVTSI.name, source = Source.BEZSVITLA.name, queue = "1.1").sanitized().queue)
         assertEquals("12.2", ok.copy(region = Region.TERNOPIL.name, source = Source.BEZSVITLA.name, queue = "12.2").sanitized().queue)
     }
+
+    @Test fun publishStamp_isOlderThanAnyRealChangeButNewerThanNeverChanged() {
+        val stamp = Settings.publishStamp(0L)
+        assertTrue(stamp > 0L)                          // a phone that was never changed (stamp 0) takes the watch's options
+        assertTrue(stamp < 1_700_000_000_000L)          // a phone that was ever changed keeps its own settings
+    }
+
+    @Test fun publishStamp_keepsTheStampOfADeviceThatHasOne() = assertEquals(1_800_000_000_000L, Settings.publishStamp(1_800_000_000_000L))
 }

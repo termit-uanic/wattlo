@@ -218,6 +218,7 @@ class MainActivity : Activity() {
         thread {
             Fetcher.refreshAndNotify(applicationContext)
             runOnUiThread {
+                if (isDestroyed) return@runOnUiThread // the screen was closed while the request ran
                 busy = false
                 btn.text = getString(R.string.refresh)
                 btn.alpha = 1f
@@ -746,9 +747,9 @@ class MainActivity : Activity() {
     private fun lineBlocks(days: Map<LocalDate, BooleanArray>, maybe: Map<LocalDate, BooleanArray>, now: ZonedDateTime) {
         val yellow = Settings.maybeIsOff(this)
         fun windowData(t: ZonedDateTime): LineBarData {
-            val first = t.withMinute(if (t.minute >= 30) 30 else 0).withSecond(0).withNano(0).minusMinutes(30L * DayLine.WINDOW_BEFORE)
-            val ticks = (0..DayLine.WINDOW_SLOTS step 6).map { k ->
-                k / DayLine.WINDOW_SLOTS.toFloat() to "%02d".format(first.plusMinutes(30L * k).hour)
+            // labels stand where the hour really is (the window may start at a half hour)
+            val ticks = DayLine.hourTicks(DayLine.windowStart(t)).map { (k, h) ->
+                k / DayLine.WINDOW_SLOTS.toFloat() to "%02d".format(h)
             }
             val into = (t.minute % 30) / 30f
             return LineBarData(

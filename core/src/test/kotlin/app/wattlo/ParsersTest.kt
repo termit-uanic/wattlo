@@ -1,6 +1,7 @@
 package app.wattlo
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -162,5 +163,29 @@ class ParsersTest {
         val st2 = Schedule.status(days2, now)!!
         assertEquals(2, st2.changeAt.hour)
         assertEquals(30, st2.changeAt.minute)
+    }
+
+    // ---------------------------------------------------------------- bezsvitla: the end of the day
+
+    private fun bz(from: String, to: String, state: String) = """{"from":"$from","to":"$to","state":"$state"}"""
+
+    @Test fun bezsvitla_lastIntervalMayEndAtMidnightWrittenAs0000() {
+        val json = "[" + listOf(bz("00:00", "12:00", "ON"), bz("12:00", "18:00", "OFF"), bz("18:00", "00:00", "ON")).joinToString(",") + "]"
+        val f = Schedule.intervals(json)
+        assertTrue("the day is complete", f != null)
+        assertFalse(f!![11])          // 05:30-06:00: power
+        assertTrue(f[24])             // 12:00: off
+        assertFalse(f[36])            // 18:00: on again
+        assertFalse(f[47])            // the last slot, 23:30
+    }
+
+    @Test fun bezsvitla_intervalEndingAt2400StillWorks() {
+        val json = "[" + listOf(bz("00:00", "24:00", "ON")).joinToString(",") + "]"
+        assertTrue(Schedule.intervals(json)!!.none { it })
+    }
+
+    @Test fun bezsvitla_aGapStillMakesTheDayIncomplete() {
+        val json = "[" + listOf(bz("00:00", "12:00", "ON")).joinToString(",") + "]"
+        assertNull(Schedule.intervals(json))
     }
 }

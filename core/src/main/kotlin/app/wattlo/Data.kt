@@ -349,9 +349,18 @@ object Settings {
      */
     fun publishOnce(c: Context) {
         if (p(c).getBoolean("published", false)) return
-        p(c).edit().putBoolean("published", true).apply()
-        touch(c)
+        p(c).edit().putBoolean("published", true).putLong("syncTs", publishStamp(syncTs(c))).apply()
+        // not touch(): that would stamp "now" and make the watch's defaults beat a phone that was set up long ago
+        SettingsSync.push(c)
+        Push.sync(c)
     }
+
+    /**
+     * The time stamp of the watch's first publication: older than any real change (so a phone that was set up
+     * keeps its settings and the watch takes them), but newer than a phone that was never changed (so such a
+     * phone still starts with the watch's display options). A device that already has a stamp keeps it.
+     */
+    internal fun publishStamp(current: Long): Long = if (current == 0L) 1L else current
 
     /** Notify when the schedule for today changed. Off by default. */
     fun notifyTodayChanged(c: Context): Boolean = p(c).getBoolean("notifyTodayChanged", false)
@@ -688,14 +697,17 @@ object Fetcher {
         val tomorrow = today.plusDays(1)
         val withTomorrow = tomorrow !in Store.raw(c, extra) || now - Store.tomorrowCheckedAt(c, extra) >= TOMORROW_RECHECK_MS
         FetchInfo.updatedAt.set(0L)
-        val days = loadWithFallback(region, source, queue, today, hour, withTomorrow)
+        val (answered, days) = loadWithFallback(region, source, queue, today, hour, withTomorrow)
         // settings changed while the request was in flight: the result is stale
         if (extra == null && (region != Settings.region(c) || source != Settings.source(c) || queue != Settings.queue(c))) return false
         if (extra != null && extra !in Settings.extraQueues(c)) return false
+        // the time of the file belongs to WATTLO: another source that answered instead has none
+        if (answered != Source.WATTLO) FetchInfo.updatedAt.set(0L)
         // Tomorrow was asked for but is gone (the source withdrew it): don't keep showing the old copy.
         // Today is kept: a missing today is more likely a glitch of the site than a real change.
-        val asked = source.requested(today, hour, withTomorrow)
-        val missing = asked.filter { it.isAfter(today) && it !in days }
+        // What was asked is decided by the source that answered: after a fallback it is not the chosen one.
+        val asked = answered.requested(today, hour, withTomorrow)
+        val missing = missingDays(asked, today, days)
         val before = Store.raw(c, extra)
         Store.save(c, days, missing, extra)
         // the time the file says its schedule last changed: a push that is not newer than this has nothing to fetch
@@ -708,6 +720,10 @@ object Fetcher {
     }
 
     private const val TOMORROW_RECHECK_MS = 60 * 60_000L
+
+    /** The days after today that were asked for and are not in the answer: the source no longer has them. */
+    internal fun missingDays(asked: List<LocalDate>, today: LocalDate, days: Map<LocalDate, IntArray>): List<LocalDate> =
+        asked.filter { it.isAfter(today) && it !in days }
 
     /**
      * Watch: the phone sent its schedule of the main queue. Saved and followed up as after an own fetch: the
@@ -728,15 +744,16 @@ object Fetcher {
      * The chosen source first; if it fails or has nothing for the queue (the volunteers' JSON files may be out of
      * date, a site may be down), the region's other sources in their order. The error of the chosen source is
      * the one the user sees when none of them helps. No connection at all is not worth trying the others.
+     * Returns the source that answered with its days.
      */
     private fun loadWithFallback(
         region: Region, source: Source, queue: String, today: LocalDate, hour: Int, withTomorrow: Boolean,
-    ): Map<LocalDate, IntArray> {
+    ): Pair<Source, Map<LocalDate, IntArray>> {
         var first: Exception? = null
         for (s in listOf(source) + region.sources.filter { it != source }) {
             try {
                 val days = s.load(region, queue, today, hour, withTomorrow)
-                if (days.isNotEmpty()) return days
+                if (days.isNotEmpty()) return s to days
                 if (first == null) first = FetchError(R.string.err_schedule_not_found, queue)
             } catch (e: java.net.UnknownHostException) {
                 throw first ?: e
