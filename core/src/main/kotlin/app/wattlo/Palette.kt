@@ -15,4 +15,8 @@ object Palette {
     const val WHITE = 0xFFFFFFFF.toInt()
     const val BG = 0xFF000000.toInt()
     const val CARD = 0xFF1C1F24.toInt()
+
+    /** Tomorrow: the border and the day mark of its capsule, and the light tone of its labels. */
+    const val TOMORROW = 0xFF60A5FA.toInt()
+    const val TOMORROW_LIGHT = 0xFF93C5FD.toInt()
 }

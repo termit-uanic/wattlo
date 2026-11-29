@@ -144,4 +144,11 @@
     <string name="upcoming_title">Найближчі зміни</string>
     <string name="tile_line_name">Wattlo · лінія</string>
     <string name="until_time">до %1$s</string>
+    <string name="yesterday">Вчора</string>
+    <string name="tomorrow_expected">Завтра · очікується</string>
+    <string name="ribbon_today_off">Сьогодні без світла: %1$s.</string>
+    <string name="ribbon_today_ok">Сьогодні світло всю добу.</string>
+    <string name="ribbon_tomorrow_off">Завтра без світла: %1$s.</string>
+    <string name="ribbon_tomorrow_ok">Завтра світло всю добу.</string>
+    <string name="ribbon_tomorrow_none">Графіка на завтра ще не опубліковано.</string>
 </resources>

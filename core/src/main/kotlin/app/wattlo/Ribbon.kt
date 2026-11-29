@@ -25,9 +25,12 @@ object Ribbon {
     /**
      * [start] is the first slot of the window; [nowPos] is where "now" is in slot units from its left edge (the
      * current slot plus the part of it that has passed); [midnight] is the index of the first slot of tomorrow, or
-     * -1 when midnight is not in the window.
+     * -1 when midnight is not in the window; [todayStart] is the index of the first slot of today when the window
+     * begins yesterday (after midnight the history reaches back into it), otherwise -1.
      */
-    data class Window(val slots: List<Slot>, val start: ZonedDateTime, val nowPos: Float, val midnight: Int) {
+    data class Window(
+        val slots: List<Slot>, val start: ZonedDateTime, val nowPos: Float, val midnight: Int, val todayStart: Int = -1,
+    ) {
         val tomorrowKnown: Boolean get() = slots.any { it.kind == Kind.TOMORROW }
     }
 
@@ -63,11 +66,13 @@ object Ribbon {
         val today = now.toLocalDate()
         val cur = slotStart(now)
         var midnight = -1
+        var todayStart = -1
         val slots = List(count) { i ->
             val t = start.plusMinutes(30L * i)
             val d = t.toLocalDate()
             val role = DialModel.roleOf(days[d], maybe[d], Schedule.slotOf(t), yellow)
             if (midnight < 0 && d == today.plusDays(1)) midnight = i
+            if (todayStart < 0 && i > 0 && d == today && start.toLocalDate() != today) todayStart = i
             val kind = when {
                 t.isBefore(cur) -> Kind.PAST
                 d == today -> Kind.TODAY
@@ -76,7 +81,7 @@ object Ribbon {
             }
             Slot(role, kind)
         }
-        return Window(slots, start, before + nowIn(now), midnight)
+        return Window(slots, start, before + nowIn(now), midnight, todayStart)
     }
 
     /** Slots of tomorrow shown after midnight while there is no schedule for it yet: 3 hours of dashes. */
@@ -134,4 +139,11 @@ object Ribbon {
         for (p in periods) if (p.off) for (s in p.from until p.to) if (s < curSlot) past += 30 else left += 30
         return Totals(past, left)
     }
+
+    /** "03:00–05:00" for each period that is an outage, for reading the day aloud and for lists ("24:00" ends the day). */
+    fun outageRanges(periods: List<Period>): List<String> =
+        periods.filter { it.off }.map { "${clock(it.from)}–${clock(it.to)}" }
+
+    /** The time a slot boundary stands for: slot 0 is 00:00, slot 48 is "24:00". */
+    fun clock(slot: Int): String = "%02d:%02d".format(slot / 2, slot % 2 * 30)
 }

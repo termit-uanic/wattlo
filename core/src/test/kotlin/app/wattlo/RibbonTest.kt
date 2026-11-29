@@ -127,4 +127,16 @@ class RibbonTest {
         assertEquals(660, Ribbon.totals(p, 24).all)
         assertEquals(Ribbon.Totals(660, 0), Ribbon.totals(p, 48))
     }
+
+    @Test fun sliding_afterMidnightTellsWhereTodayStarts() {
+        val w = Ribbon.sliding(both, noMaybe, true, at(0, 30))
+        assertEquals(5, w.todayStart) // 21:30 22:00 22:30 23:00 23:30, then 00:00
+        assertEquals(-1, Ribbon.sliding(both, noMaybe, true, at(11, 0)).todayStart)
+    }
+
+    @Test fun outageRanges_listTheOutagesOnly() {
+        assertEquals(listOf("03:00–05:00", "09:00–12:30", "15:00–18:00", "21:00–23:30"), Ribbon.outageRanges(Ribbon.periods(t, null, true)))
+        assertEquals(listOf("20:00–24:00"), Ribbon.outageRanges(Ribbon.periods(flags(40..47), null, true)))
+        assertTrue(Ribbon.outageRanges(Ribbon.periods(BooleanArray(48), null, true)).isEmpty())
+    }
 }

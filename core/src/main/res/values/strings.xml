@@ -165,4 +165,11 @@
     <string name="upcoming_title">Upcoming changes</string>
     <string name="tile_line_name">Wattlo · line</string>
     <string name="until_time">until %1$s</string>
+    <string name="yesterday">Yesterday</string>
+    <string name="tomorrow_expected">Tomorrow · expected</string>
+    <string name="ribbon_today_off">Today without power: %1$s.</string>
+    <string name="ribbon_today_ok">Today there is power all day.</string>
+    <string name="ribbon_tomorrow_off">Tomorrow without power: %1$s.</string>
+    <string name="ribbon_tomorrow_ok">Tomorrow there is power all day.</string>
+    <string name="ribbon_tomorrow_none">The schedule for tomorrow is not published yet.</string>
 </resources>
