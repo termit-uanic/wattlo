@@ -45,13 +45,13 @@ class RadarPainter(c: Context) {
             val main = when (slot.role) { DialModel.Role.RED -> Palette.RED; DialModel.Role.AMBER -> Palette.AMBER; DialModel.Role.GREEN -> Palette.GREEN; DialModel.Role.NO_DATA -> Palette.NODATA }
             val dim = when (slot.role) { DialModel.Role.RED -> Palette.RED_DIM; DialModel.Role.AMBER -> Palette.AMBER_DIM; DialModel.Role.GREEN -> Palette.GREEN_DIM; DialModel.Role.NO_DATA -> Palette.NODATA_DIM }
             when (slot.kind) {
-                Ribbon.Kind.PAST -> { stroke.color = dim; stroke.strokeWidth = thick }
+                Ribbon.Kind.PAST -> { stroke.color = dim; stroke.strokeWidth = thick * 0.38f } // a thin trace, the coming slots are thick
                 Ribbon.Kind.TODAY -> { stroke.color = main; stroke.strokeWidth = thick }
                 Ribbon.Kind.TOMORROW -> { stroke.color = (main and 0x00FFFFFF) or (0xB0 shl 24); stroke.strokeWidth = thick * 0.75f }
                 Ribbon.Kind.UNKNOWN -> { stroke.color = 0xFF2D323A.toInt(); stroke.strokeWidth = thick * 0.6f }
             }
             // a round cap adds half the thickness at both ends, so the line itself is shorter than its slot
-            val capDeg = Math.toDegrees((stroke.strokeWidth / 2f / mid).toDouble()).toFloat()
+            val capDeg = Math.toDegrees((thick / 2f / mid).toDouble()).toFloat() // the caps of a full dash, so that all pills are as long
             val line = (dps * 0.8f - 2f * capDeg).coerceAtLeast(0.5f)
             canvas.drawArc(oval, deg(k + 0.5f) - line / 2f, line, false, stroke)
         }

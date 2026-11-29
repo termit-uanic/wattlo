@@ -44,6 +44,9 @@ import kotlin.math.min
 object TileRing {
     private const val THICKNESS_DP = 8f
 
+    /** The radar draws the slots that are over thinner than the coming ones. */
+    private const val PAST_THICKNESS_DP = 3f
+
     /** The radius of the tile in dp that the dash geometry is computed for (a 234 dp round screen). */
     private const val TILE_RADIUS_DP = 117f
 
@@ -200,7 +203,8 @@ object TileRing {
             arc.addContent(
                 ArcLine.Builder()
                     .setLength(degrees(line))
-                    .setThickness(dp(THICKNESS_DP))
+                    // the hours that are over are a thin trace, the coming ones are full dashes (as on the radar)
+                    .setThickness(dp(if (DialModel.isPast(i, curSlot)) PAST_THICKNESS_DP else THICKNESS_DP))
                     .setColor(
                         if (curSlot >= 0 && normal != dim) dynamicColor(static, minutesNow.gte((i + 1) * 30), dim, normal)
                         else argb(static)
@@ -372,7 +376,10 @@ object TileRing {
                 else -> argb(shown)
             }
             dashes.addContent(
-                ArcLine.Builder().setLength(degrees(line)).setThickness(dp(if (tomorrow) THICKNESS_DP - 2f else THICKNESS_DP))
+                // the past is a thin trace and the future is thick: where the thickness steps is where "tomorrow" ends and
+                // the hours that are over begin
+                ArcLine.Builder().setLength(degrees(line))
+                    .setThickness(dp(when { slot.kind == Ribbon.Kind.PAST -> PAST_THICKNESS_DP; tomorrow -> THICKNESS_DP - 2f; else -> THICKNESS_DP }))
                     .setColor(c).setStrokeCap(LayoutElementBuilders.STROKE_CAP_ROUND).build()
             )
             dashes.addContent(ArcSpacer.Builder().setLength(degrees(gap)).build())
@@ -390,6 +397,17 @@ object TileRing {
                     ).build()
             )
         }
+
+        // the seam: where the end of the window (the furthest future) meets its start (the oldest past). The window is
+        // [now - WATCH_BEFORE slots, now + the rest], and "now" is at the top, so the seam is always at the same angle
+        out += fullBox(
+            inset - 3f,
+            Arc.Builder().setAnchorAngle(degrees((circle - Ribbon.WATCH_BEFORE) * dps)).setAnchorType(LayoutElementBuilders.ARC_ANCHOR_CENTER)
+                .addContent(
+                    ArcLine.Builder().setLength(degrees(1.2f)).setThickness(dp(THICKNESS_DP + 6f)).setColor(argb(Palette.LABEL))
+                        .setStrokeCap(LayoutElementBuilders.STROKE_CAP_BUTT).build()
+                ).build()
+        )
 
         // the hours on the outer edge, every hour where the hour really is (every third one a little brighter)
         val labels = Box.Builder().setWidth(expand()).setHeight(expand())

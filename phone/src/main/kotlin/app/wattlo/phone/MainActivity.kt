@@ -472,10 +472,10 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, ui.dp(5f).toInt(), 0, ui.dp(5f).toInt())
             addView(dot(color), LinearLayout.LayoutParams(ui.dp(8f).toInt(), ui.dp(8f).toInt()).apply { rightMargin = ui.dp(8f).toInt() })
-            addView(ui.label(14f, timeColor, bold = bold).apply { text = time; maxLines = 1 })
-            tag?.let { addView(ui.label(11f, Palette.TOMORROW_LIGHT, bold = true).apply { text = it; setPadding(ui.dp(6f).toInt(), 0, 0, 0) }) }
+            addView(ui.label(13f, timeColor, bold = bold).apply { text = time; maxLines = 1 })
+            tag?.let { addView(ui.label(10f, Palette.TOMORROW_LIGHT, bold = true).apply { text = it; setPadding(ui.dp(5f).toInt(), 0, ui.dp(5f).toInt(), 0) }) }
             addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-            addView(ui.label(12f, rightColor).apply { text = right; maxLines = 1 })
+            addView(ui.label(11f, rightColor).apply { text = right; maxLines = 1 })
         }
         val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         // the time without power is written in red, here and in every caption

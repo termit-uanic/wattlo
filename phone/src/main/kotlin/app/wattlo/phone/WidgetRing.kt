@@ -58,7 +58,10 @@ object WidgetRing {
             val capDeg = Math.toDegrees((thickness / 4 / r).toDouble()).toFloat()
             val sweep = max(0.3f, slotDeg - gapDeg - 2 * capDeg)
             oval.set(c - r, c - r, c + r, c + r)
-            paint.color = color(DialModel.roleOf(flags, maybe, i, yellowAsOutage), DialModel.isPast(i, curSlot))
+            val past = DialModel.isPast(i, curSlot)
+            paint.color = color(DialModel.roleOf(flags, maybe, i, yellowAsOutage), past)
+            // the hours that are over are a thin trace, the coming ones are full dashes (as on the watch)
+            paint.strokeWidth = if (past) thickness / 2 * 0.38f else thickness / 2
             cv.drawArc(oval, -90f + DialModel.slotAngle(i, rings) + gapDeg / 2 + capDeg, sweep, false, paint)
         }
 

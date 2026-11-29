@@ -99,7 +99,8 @@ class DialView(c: Context, private var data: DialData) : View(c) {
         val outer = labelR - labelSize / 2 - dp(5f)
         // radius of the middle of each ring, outermost first
         val ringR = FloatArray(rings) { outer - thickness / 2 - it * (thickness + ringGap) }
-        dash.strokeWidth = dp(if (two) 5f else 5.5f)
+        val fullStroke = dp(if (two) 5f else 5.5f)
+        dash.strokeWidth = fullStroke
 
         // one dash per slot with a small gap; the round caps are taken out of the visible length so that
         // the dash is a pill and not longer than its slot
@@ -111,9 +112,13 @@ class DialView(c: Context, private var data: DialData) : View(c) {
             val sweep = max(0.3f, slotDeg - gapDeg - 2 * capDeg)
             oval.set(cx - r, cy - r, cx + r, cy + r)
             val role = DialModel.roleOf(data.flags, data.maybe, i, data.yellowAsOutage)
-            dash.color = color(role, DialModel.isPast(i, data.curSlot))
+            val past = DialModel.isPast(i, data.curSlot)
+            dash.color = color(role, past)
+            // the hours that are over are a thin trace, the coming ones are full dashes (as on the radar tile)
+            dash.strokeWidth = if (past) dp(2f) else fullStroke
             cv.drawArc(oval, -90f + DialModel.slotAngle(i, rings) + gapDeg / 2 + capDeg, sweep, false, dash)
         }
+        dash.strokeWidth = fullStroke
 
         // hours around the ring, upright; the current hour is highlighted
         val hour = if (data.nowMinute >= 0) DialModel.hourOf(data.nowMinute) else -1
