@@ -91,14 +91,18 @@ object Notify {
         val (fire, off, at) = ev
         val atMs = at.toInstant().toEpochMilli()
         val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
-        val ms = alarmTime(fire.toInstant().toEpochMilli(), System.currentTimeMillis(), exact)
-        val key = "$ms|$off|$atMs|$exact"
+        val fireMs = fire.toInstant().toEpochMilli()
+        val ms = alarmTime(fireMs, System.currentTimeMillis(), exact)
+        // keyed by the event, not by the moment the alarm is set: inside the early window of an inexact alarm that
+        // moment is "now" and changes with every call, which would set the alarm again each time
+        val key = "$fireMs|$off|$atMs|$exact"
         // This runs after every refresh, settings change and alarm. If the very same alarm is still pending in
         // the future, there is nothing to do. (After a reboot or an app update the PendingIntent is gone too.)
         val pending = PendingIntent.getBroadcast(
             c, 0, alarmIntent(c), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE
         ) != null
-        if (pending && ms > System.currentTimeMillis() && prefs(c).getString(KEY_SCHEDULED, null) == key) return
+        // (an early alarm that was due at once has fired by now: until the event itself it is not set again)
+        if (pending && System.currentTimeMillis() < fireMs && prefs(c).getString(KEY_SCHEDULED, null) == key) return
 
         val p = PendingIntent.getBroadcast(
             c, 0, alarmIntent(c).putExtra(EXTRA_OFF, off).putExtra(EXTRA_AT, atMs),

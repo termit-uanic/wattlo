@@ -155,7 +155,7 @@ class FetchError(@androidx.annotation.StringRes val res: Int, vararg val args: A
 
 object Http {
     /** What the requests inside a [sharing] block have already got; null outside of one. */
-    private val shared = ThreadLocal<MutableMap<String, String>?>()
+    private val shared = ThreadLocal<java.util.concurrent.ConcurrentMap<String, String>?>()
 
     /** The real request, replaced in tests. */
     internal var transport: (String, String?) -> String = ::network
@@ -165,7 +165,16 @@ object Http {
      * and for every extra queue, but they all live on the same page or file of the region.
      */
     fun <T> sharing(block: () -> T): T {
-        shared.set(mutableMapOf())
+        shared.set(java.util.concurrent.ConcurrentHashMap())
+        try { return block() } finally { shared.remove() }
+    }
+
+    /** The cache of the enclosing [sharing] block, to hand to the threads that work for it (see [sharingWith]). */
+    internal fun currentSharing(): java.util.concurrent.ConcurrentMap<String, String>? = shared.get()
+
+    /** Runs [block] on another thread with the cache of the [sharing] block it works for: it asks the network once. */
+    internal fun <T> sharingWith(cache: java.util.concurrent.ConcurrentMap<String, String>?, block: () -> T): T {
+        shared.set(cache)
         try { return block() } finally { shared.remove() }
     }
 
@@ -173,8 +182,8 @@ object Http {
     fun request(url: String, form: String? = null): String {
         val cache = shared.get() ?: return transport(url, form)
         val key = url + "\n" + (form ?: "")
-        cache[key]?.let { return it }
-        return transport(url, form).also { cache[key] = it }
+        // computeIfAbsent: a second thread that wants the same page waits for the first one's answer
+        return cache.computeIfAbsent(key) { transport(url, form) }
     }
 
     private fun network(url: String, form: String?): String {
@@ -701,7 +710,17 @@ object Fetcher {
 
     /** The extra queues of the phone app (none on the watch). A failure of one does not stop the others. */
     fun refreshExtras(c: Context) {
-        for (q in Settings.extraQueues(c)) refresh(c, q)
+        val queues = Settings.extraQueues(c)
+        if (queues.size < 2) { for (q in queues) refresh(c, q); return }
+        // in parallel: each queue only writes its own cache, and the requests that two of them share go out once
+        val cache = Http.currentSharing()
+        val pool = java.util.concurrent.Executors.newFixedThreadPool(minOf(queues.size, 4))
+        try {
+            queues.map { q -> pool.submit { Http.sharingWith(cache) { refresh(c, q) } } }
+                .forEach { f -> try { f.get() } catch (e: Exception) { android.util.Log.w("Fetcher", "extra queue failed", e) } }
+        } finally {
+            pool.shutdown()
+        }
     }
 
     /** [extra] = null: the main queue; otherwise one of the extra queues, which only fills its own cache. */
@@ -733,7 +752,7 @@ object Fetcher {
         val before = Store.raw(c, extra)
         Store.save(c, days, missing, extra)
         // the time the file says its schedule last changed: a push that is not newer than this has nothing to fetch
-        if (extra == null) Store.setDataUpdatedAt(c, FetchInfo.updatedAt.get())
+        if (extra == null) Store.setDataUpdatedAt(c, FetchInfo.updatedAt.get() ?: 0L)
         if (tomorrow in asked) Store.markTomorrowChecked(c, now, extra)
         if (extra == null) ScheduleSync.push(c) // the watch gets the news at once (no-op on the watch itself)
         // reminders and the surfaces follow the main queue only

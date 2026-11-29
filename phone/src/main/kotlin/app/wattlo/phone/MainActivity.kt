@@ -169,6 +169,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        visible = java.lang.ref.WeakReference(this)
         shownSlot = "" // the data may have changed while the screen was off: rebuild everything once
         handler.post(tick)
         Refresh.ifOlder(this, 5 * 60_000L) // opening the app is a look at the data: do not show what is 20 minutes old
@@ -176,6 +177,7 @@ class MainActivity : Activity() {
 
     override fun onPause() {
         super.onPause()
+        if (visible?.get() === this) visible = null
         handler.removeCallbacks(tick)
     }
 
@@ -578,7 +580,17 @@ class MainActivity : Activity() {
     /** A soft glow of the state's colour behind the countdown. */
     private fun halo(color: Int) = Halo(color)
 
-    private companion object {
+    /** The data or a setting changed in the background (a refresh finished): redraw at once, not at the next minute tick. */
+    private fun dataChanged() {
+        handler.post { if (isDestroyed) return@post; if (slotKey(ZonedDateTime.now(Schedule.ZONE)) != shownSlot) render() else updateHead() }
+    }
+
+    companion object {
+        @Volatile private var visible: java.lang.ref.WeakReference<MainActivity>? = null
+
+        /** Called from any thread when the cached schedule, the fetch time or the error changed. */
+        fun onDataChanged() { visible?.get()?.dataChanged() }
+
         val HHMM: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
         val DDHHMM: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM HH:mm")
     }

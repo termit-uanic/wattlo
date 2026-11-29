@@ -36,4 +36,15 @@ class HttpSharingTest {
         Http.sharing { Http.request("https://a/x") }
         assertEquals(2, calls.size)
     }
+
+    @Test fun threadsThatWorkForTheSameRefreshShareItsAnswers() {
+        val seen = java.util.Collections.synchronizedList(mutableListOf<String>())
+        Http.transport = { url, form -> seen += url; Thread.sleep(50); "body of $url" }
+        Http.sharing {
+            val cache = Http.currentSharing()
+            val threads = List(4) { Thread { Http.sharingWith(cache) { Http.request("https://a/x") } }.also { it.start() } }
+            threads.forEach { it.join() }
+        }
+        assertEquals(1, seen.size) // four threads, one request
+    }
 }

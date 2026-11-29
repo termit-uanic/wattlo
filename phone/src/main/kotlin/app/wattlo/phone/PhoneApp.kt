@@ -13,7 +13,7 @@ class PhoneApp : Application() {
         SettingsSync.pull(this)
         SettingsSync.watchInfo(this) { } // remembers whether a watch has the app: its notifications stay on the phone
         // the widgets follow the schedule, the fetch time and the settings like the screens do
-        Surfaces.onChange = { c -> Widgets.updateAll(c) }
-        Surfaces.onFetched = { c -> Widgets.updateAll(c) }
+        Surfaces.onChange = { c -> Widgets.updateAll(c); MainActivity.onDataChanged() }
+        Surfaces.onFetched = { c -> Widgets.updateAll(c); MainActivity.onDataChanged() }
     }
 }
