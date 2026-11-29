@@ -26,6 +26,11 @@ import app.wattlo.Fmt
 import app.wattlo.LineBarData
 import app.wattlo.LineBarView
 import app.wattlo.Palette
+import app.wattlo.Ribbon
+import app.wattlo.RibbonData
+import app.wattlo.RibbonStyle
+import app.wattlo.RibbonText
+import app.wattlo.RibbonView
 import app.wattlo.Refresh
 import app.wattlo.Schedule
 import app.wattlo.Settings
@@ -228,6 +233,7 @@ class MainActivity : Activity() {
         when (Settings.appView(this)) {
             AppView.LINE -> lineBlocks(days, maybe, now)
             AppView.TIMELINE -> timelineBlock(days, maybe, now)
+            AppView.RIBBON -> ribbonBlocks(days, maybe, now)
             else -> {
                 dayBlock(CoreR.string.today, today, days[today], maybe[today], Schedule.slotOf(now), now.hour * 60 + now.minute)
                 dayBlock(CoreR.string.tomorrow, tomorrow, days[tomorrow], maybe[tomorrow], -1, -1)
@@ -427,6 +433,79 @@ class MainActivity : Activity() {
             if (t.toLocalDate() == today) todayBar.setData(barData(days, maybe, today, t, ticks = true))
         }
         upcomingCard(days, now)
+    }
+
+    /**
+     * The day from midnight with a short tail for tomorrow, as one ribbon: the history of the day stays on the left, "now"
+     * moves right. Under it the day in words: every period with and without power (the over ones dark), and the next changes.
+     */
+    private fun ribbonBlocks(days: Map<LocalDate, BooleanArray>, maybe: Map<LocalDate, BooleanArray>, now: ZonedDateTime) {
+        val yellow = Settings.maybeIsOff(this)
+        fun data(t: ZonedDateTime) = RibbonData(Ribbon.dayWithTail(days, maybe, yellow, t), RibbonText.describe(this, days, maybe, yellow, t))
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(ui.dp(16f).toInt(), ui.dp(14f).toInt(), ui.dp(16f).toInt(), ui.dp(10f).toInt())
+            background = GradientDrawable().apply { cornerRadius = ui.dp(22f); setColor(Palette.CARD) }
+        }
+        val view = RibbonView(this, data(now), RibbonStyle(barDp = 42f, labelSp = 12f))
+        card.addView(view, ui.lp(0f))
+        lists.addView(card, ui.lp(0f))
+        val today = now.toLocalDate()
+        liveUpdate = { val t = ZonedDateTime.now(Schedule.ZONE); if (t.toLocalDate() == today) view.setData(data(t)) }
+        periodsCard(days, maybe, now, yellow)
+    }
+
+    /** Left: the periods of today (over ones dark, a tick; the current one marked). Right: what comes next, across midnight. */
+    private fun periodsCard(days: Map<LocalDate, BooleanArray>, maybe: Map<LocalDate, BooleanArray>, now: ZonedDateTime, yellow: Boolean) {
+        val today = now.toLocalDate()
+        val periods = Ribbon.periods(days[today], maybe[today], yellow)
+        val cur = Schedule.slotOf(now)
+        val totals = Ribbon.totals(periods, cur)
+        val changes = Schedule.changes(days, now, maxOf(5, periods.size))
+        val past = 0xFF4F565F.toInt()
+        fun dot(color: Int) = View(this).apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
+        }
+        fun row(color: Int, time: String, tag: String?, right: String, timeColor: Int, bold: Boolean, rightColor: Int) = LinearLayout(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, ui.dp(5f).toInt(), 0, ui.dp(5f).toInt())
+            addView(dot(color), LinearLayout.LayoutParams(ui.dp(8f).toInt(), ui.dp(8f).toInt()).apply { rightMargin = ui.dp(8f).toInt() })
+            addView(ui.label(14f, timeColor, bold = bold).apply { text = time; maxLines = 1 })
+            tag?.let { addView(ui.label(11f, Palette.TOMORROW_LIGHT, bold = true).apply { text = it; setPadding(ui.dp(6f).toInt(), 0, 0, 0) }) }
+            addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+            addView(ui.label(12f, rightColor).apply { text = right; maxLines = 1 })
+        }
+        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val head = getString(CoreR.string.today).uppercase() + " · −" + Fmt.duration(this, Duration.ofMinutes(totals.all.toLong()))
+        left.addView(ui.label(11f, Palette.LABEL, bold = true).apply { text = head; setPadding(0, 0, 0, ui.dp(4f).toInt()) })
+        if (periods.isEmpty()) left.addView(ui.label(14f, Palette.GREY).apply { text = getString(CoreR.string.no_schedule_yet) })
+        for (p in periods) {
+            val isPast = p.to <= cur
+            val active = cur >= p.from && cur < p.to
+            val color = if (p.off) Palette.RED else Palette.GREEN
+            val dotColor = if (isPast) (if (p.off) 0xFF3B1A1C.toInt() else 0xFF16301F.toInt()) else color
+            val right = if (active) getString(CoreR.string.now) else if (isPast) "✓" else Fmt.duration(this, Duration.ofMinutes(p.minutes.toLong()))
+            left.addView(row(dotColor, Ribbon.clock(p.from) + "–" + Ribbon.clock(p.to), null, right,
+                if (isPast) past else if (active) Palette.WHITE else Palette.GREY, active, if (isPast) past else if (active) color else Palette.LABEL))
+        }
+        val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        right.addView(ui.label(11f, Palette.TOMORROW_LIGHT, bold = true).apply { text = getString(CoreR.string.ribbon_next).uppercase(); setPadding(0, 0, 0, ui.dp(4f).toInt()) })
+        if (changes.isEmpty()) right.addView(ui.label(14f, Palette.GREY).apply { text = getString(CoreR.string.no_schedule_yet) })
+        for ((i, t) in changes.withIndex()) {
+            val off = Schedule.at(days, t) == true
+            right.addView(row(if (off) Palette.RED else Palette.GREEN, "%02d:%02d".format(t.hour, t.minute),
+                if (t.toLocalDate() == today) null else getString(CoreR.string.event_tomorrow_short),
+                Fmt.duration(this, Duration.between(now, t).plusSeconds(59)), if (i == 0) Palette.WHITE else Palette.GREY, i == 0, Palette.LABEL))
+        }
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(ui.dp(16f).toInt(), ui.dp(12f).toInt(), ui.dp(16f).toInt(), ui.dp(10f).toInt())
+            background = GradientDrawable().apply { cornerRadius = ui.dp(22f); setColor(Palette.CARD) }
+            addView(left, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+            addView(View(context).apply { setBackgroundColor(0xFF2A2E35.toInt()) }, LinearLayout.LayoutParams(1, MATCH_PARENT).apply { leftMargin = ui.dp(10f).toInt(); rightMargin = ui.dp(10f).toInt() })
+            addView(right, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
+        }
+        lists.addView(card, ui.lp(12f))
     }
 
     /** The next changes of the state across midnight: "13:00  Power comes back  in 1h 58m". */

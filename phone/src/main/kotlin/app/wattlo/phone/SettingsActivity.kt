@@ -409,6 +409,7 @@ class SettingsActivity : Activity() {
         AppView.LINE -> CoreR.string.view_line
         AppView.TIMELINE -> CoreR.string.view_timeline
         AppView.STAGES -> CoreR.string.view_stages
+        AppView.RIBBON -> CoreR.string.view_ribbon
     }
 
     private fun viewName(v: AppView) = getString(viewNameRes(v))

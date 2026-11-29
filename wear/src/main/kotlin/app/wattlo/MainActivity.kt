@@ -357,6 +357,7 @@ class MainActivity : Activity() {
         AppView.LINE -> R.string.view_line
         AppView.TIMELINE -> R.string.view_timeline
         AppView.STAGES -> R.string.view_stages
+        AppView.RIBBON -> R.string.view_ribbon
     }
 
     /** How the app screens draw the schedule; the phone's settings screen sets it for the watch too. */

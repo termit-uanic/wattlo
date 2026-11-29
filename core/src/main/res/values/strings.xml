@@ -172,4 +172,6 @@
     <string name="ribbon_tomorrow_off">Tomorrow without power: %1$s.</string>
     <string name="ribbon_tomorrow_ok">Tomorrow there is power all day.</string>
     <string name="ribbon_tomorrow_none">The schedule for tomorrow is not published yet.</string>
+    <string name="view_ribbon">Day and tomorrow</string>
+    <string name="ribbon_next">Next</string>
 </resources>

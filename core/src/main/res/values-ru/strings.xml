@@ -151,4 +151,6 @@
     <string name="ribbon_tomorrow_off">Завтра без света: %1$s.</string>
     <string name="ribbon_tomorrow_ok">Завтра свет весь день.</string>
     <string name="ribbon_tomorrow_none">График на завтра ещё не опубликован.</string>
+    <string name="view_ribbon">Сутки и завтра</string>
+    <string name="ribbon_next">Далее</string>
 </resources>
