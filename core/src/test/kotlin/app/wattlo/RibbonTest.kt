@@ -155,4 +155,12 @@ class RibbonTest {
             assertEquals("yellow=$yellow", if (yellow) 7 else 6, outage.to - outage.from)
         }
     }
+
+    @Test fun slotWidthDp_isFullOnABigScreenAndShrinksOnASmallOne() {
+        assertEquals(Ribbon.FULL_SLOT_DP, Ribbon.slotWidthDp(240), 0.001f)
+        val small = Ribbon.slotWidthDp(192)
+        assertTrue(small < Ribbon.FULL_SLOT_DP && small >= Ribbon.MIN_SLOT_DP)
+        assertTrue(Ribbon.SLOTS * small + (Ribbon.SLOTS - 1) * Ribbon.SLOT_GAP_DP <= 192 - 2 * 14f) // fits inside the padding
+        assertEquals(Ribbon.MIN_SLOT_DP, Ribbon.slotWidthDp(100), 0.001f)
+    }
 }

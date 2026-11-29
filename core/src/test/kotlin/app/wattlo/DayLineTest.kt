@@ -84,13 +84,4 @@ class DayLineTest {
         assertEquals(at(8, 0), DayLine.windowStart(at(11, 20)))   // 11:00 slot, 6 slots back
         assertEquals(at(8, 30), DayLine.windowStart(at(11, 40)))
     }
-
-    @Test fun slotWidthDp_isFullOnABigScreenAndShrinksOnASmallOne() {
-        assertEquals(DayLine.FULL_SLOT_DP, DayLine.slotWidthDp(240), 0.001f)
-        val small = DayLine.slotWidthDp(192)
-        assertTrue(small < DayLine.FULL_SLOT_DP && small >= DayLine.MIN_SLOT_DP)
-        // the row fits inside the padding on that screen
-        assertTrue(24 * small + 23 * DayLine.SLOT_GAP_DP <= 192 - 2 * 14f)
-        assertEquals(DayLine.MIN_SLOT_DP, DayLine.slotWidthDp(100), 0.001f)
-    }
 }

@@ -47,21 +47,6 @@ object DayLine {
     fun tickLabel(t: ZonedDateTime): String =
         if (t.minute == 0) "%02d".format(t.hour) else "%02d:%02d".format(t.hour, t.minute)
 
-    /**
-     * Width of one slot of the window on a tile, in dp: [FULL_SLOT_DP] unless the screen is so small that the row
-     * (24 slots and the gaps between them, inside the tile's padding) would not fit.
-     */
-    fun slotWidthDp(screenWidthDp: Int, paddingDp: Float = 14f): Float {
-        val gaps = (WINDOW_SLOTS - 1) * SLOT_GAP_DP
-        val room = screenWidthDp - 2 * paddingDp - EDGE_MARGIN_DP
-        return ((room - gaps) / WINDOW_SLOTS).coerceIn(MIN_SLOT_DP, FULL_SLOT_DP)
-    }
-
-    const val FULL_SLOT_DP = 6.5f
-    const val MIN_SLOT_DP = 4f
-    const val SLOT_GAP_DP = 1f
-    private const val EDGE_MARGIN_DP = 8f // the row is below the middle of a round screen, where it is narrower
-
     /** One stretch of the same state; [open] means the data ends there, so the state may well go on. */
     data class Phase(val off: Boolean, val from: ZonedDateTime, val to: ZonedDateTime, val open: Boolean)
 

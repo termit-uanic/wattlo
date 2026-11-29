@@ -84,6 +84,21 @@ object Ribbon {
         return Window(slots, start, before + nowIn(now), midnight, todayStart)
     }
 
+    /**
+     * Width of one dash on a tile, in dp: [FULL_SLOT_DP] unless the screen is so small that [count] dashes with the gaps
+     * between them (inside the tile's padding, with a margin for the capsule and for the narrower chord of a round
+     * screen) would not fit.
+     */
+    fun slotWidthDp(screenWidthDp: Int, count: Int = SLOTS, paddingDp: Float = 14f): Float {
+        val room = screenWidthDp - 2 * paddingDp - EDGE_MARGIN_DP
+        return ((room - (count - 1) * SLOT_GAP_DP) / count).coerceIn(MIN_SLOT_DP, FULL_SLOT_DP)
+    }
+
+    const val FULL_SLOT_DP = 5.2f
+    const val MIN_SLOT_DP = 3.4f
+    const val SLOT_GAP_DP = 1f
+    private const val EDGE_MARGIN_DP = 12f
+
     /** Slots of tomorrow shown after midnight while there is no schedule for it yet: 3 hours of dashes. */
     const val STUB_SLOTS = 6
     private const val TAIL_MIN = 10

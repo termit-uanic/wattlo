@@ -476,7 +476,14 @@ class MainActivity : Activity() {
             addView(ui.label(12f, rightColor).apply { text = right; maxLines = 1 })
         }
         val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val head = getString(CoreR.string.today).uppercase() + " · −" + Fmt.duration(this, Duration.ofMinutes(totals.all.toLong()))
+        // the time without power is written in red, here and in every caption
+        val head = android.text.SpannableStringBuilder(getString(CoreR.string.today).uppercase())
+        if (totals.all > 0) {
+            head.append(" · ")
+            val from = head.length
+            head.append("−").append(Fmt.duration(this, Duration.ofMinutes(totals.all.toLong())))
+            head.setSpan(android.text.style.ForegroundColorSpan(Palette.RED), from, head.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
         left.addView(ui.label(11f, Palette.LABEL, bold = true).apply { text = head; setPadding(0, 0, 0, ui.dp(4f).toInt()) })
         if (periods.isEmpty()) left.addView(ui.label(14f, Palette.GREY).apply { text = getString(CoreR.string.no_schedule_yet) })
         for (p in periods) {
@@ -486,7 +493,8 @@ class MainActivity : Activity() {
             val dotColor = if (isPast) (if (p.off) 0xFF3B1A1C.toInt() else 0xFF16301F.toInt()) else color
             val right = if (active) getString(CoreR.string.now) else if (isPast) "✓" else Fmt.duration(this, Duration.ofMinutes(p.minutes.toLong()))
             left.addView(row(dotColor, Ribbon.clock(p.from) + "–" + Ribbon.clock(p.to), null, right,
-                if (isPast) past else if (active) Palette.WHITE else Palette.GREY, active, if (isPast) past else if (active) color else Palette.LABEL))
+                if (isPast) past else if (active) Palette.WHITE else Palette.GREY, active,
+                if (isPast) past else if (active || p.off) Palette.RED.takeIf { p.off } ?: color else Palette.LABEL))
         }
         val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         right.addView(ui.label(11f, Palette.TOMORROW_LIGHT, bold = true).apply { text = getString(CoreR.string.ribbon_next).uppercase(); setPadding(0, 0, 0, ui.dp(4f).toInt()) })

@@ -67,7 +67,7 @@ open class WattloTileService : TileService() {
             rings = Settings.tileRings(this),
             innerLabels = Settings.tileInnerLabels(this),
             showNext = Settings.tileShowNext(this),
-            slotDp = DayLine.slotWidthDp(requestParams.deviceConfiguration.screenWidthDp),
+            slotDp = Ribbon.slotWidthDp(requestParams.deviceConfiguration.screenWidthDp),
         )
         val start = ZonedDateTime.now(Schedule.ZONE).truncatedTo(ChronoUnit.MINUTES)
         // Half-hour slot boundaries: within a slot only the countdown changes, and the watch computes it.
@@ -193,7 +193,6 @@ open class WattloTileService : TileService() {
                 .addContent(
                     countdown(st, now, o)
                 )
-            if (lineMode) col.addContent(gap(6f)).addContent(windowRow(days, now, o)).addContent(gap(2f)).addContent(windowTicks(now, o))
             col.addContent(gap(2f))
                 .addContent(
                     text(
@@ -209,7 +208,7 @@ open class WattloTileService : TileService() {
                     )
                 )
             // how long the next phase lasts, as in the app: "then 1h without power" / "then 3h with power"
-            st.nextLen?.takeIf { o.showNext && !lineMode }?.let {
+            st.nextLen?.takeIf { o.showNext }?.let {
                 val len = (if (st.nextEndIsMinimum) "≥ " else "") + Fmt.duration(this, it)
                 col.addContent(gap(1f))
                     .addContent(
@@ -217,6 +216,8 @@ open class WattloTileService : TileService() {
                     )
             }
         }
+
+        if (lineMode && st != null) col.addContent(gap(5f)).addContent(ribbonBlock(days, now, o))
 
         if (fetched > 0) {
             val t = java.time.Instant.ofEpochMilli(fetched).atZone(Schedule.ZONE)
@@ -274,7 +275,7 @@ open class WattloTileService : TileService() {
             .setMaxLines(1)
             .setFontStyle(
                 FontStyle.Builder()
-                    .setSize(sp(if (lineMode) 30f else TileRing.countdownSp(o.rings, o.innerLabels)))
+                    .setSize(sp(if (lineMode) 26f else TileRing.countdownSp(o.rings, o.innerLabels)))
                     .setColor(argb(WHITE))
                     .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
                     .build()
@@ -284,54 +285,109 @@ open class WattloTileService : TileService() {
     }
 
     /**
-     * The 12-hour window as dashes, 3 h behind now and 9 h ahead (a whole day would be too thin on a watch): what is
-     * over is dark and the dash of the current half hour is taller and outlined in white.
+     * The ribbon of the line tile: the names of the days above, the dashes (over = dark, today = bright, tomorrow =
+     * outlined inside a capsule, unknown = a frame; the height says the state without colour) and the hours below.
+     * The current half hour is taller and outlined in white.
      */
-    private fun windowRow(days: Map<LocalDate, BooleanArray>, now: ZonedDateTime, o: Opts): LayoutElement {
-        val roles = DayLine.windowRoles(days, o.maybe, Settings.maybeIsOff(this), now)
-        val row = Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_CENTER)
-        for ((i, role) in roles.withIndex()) {
-            val past = i < DayLine.WINDOW_BEFORE
-            val cur = i == DayLine.WINDOW_BEFORE
-            val color = when (role) {
-                DialModel.Role.RED -> if (past) RED_DIM else RED
-                DialModel.Role.AMBER -> if (past) Palette.AMBER_DIM else AMBER
-                DialModel.Role.GREEN -> if (past) GREEN_DIM else GREEN
-                DialModel.Role.NO_DATA -> NODATA
+    private fun ribbonBlock(days: Map<LocalDate, BooleanArray>, now: ZonedDateTime, o: Opts): LayoutElement {
+        val w = Ribbon.sliding(days, o.maybe, Settings.maybeIsOff(this), now)
+        val n = w.slots.size
+        val unit = o.slotDp + Ribbon.SLOT_GAP_DP
+        val curIndex = w.nowPos.toInt()
+        val cap = if (w.midnight in 0 until n) w.midnight else -1
+        val capPad = 1f // inside the capsule: room for its border
+        // x of the start of slot k, in dp from the left edge of the ribbon
+        fun xOf(k: Int) = k * unit + if (cap in 0..k) capPad + 1f else 0f
+        val width = xOf(n - 1) + o.slotDp + if (cap >= 0) capPad + 1f else 0f
+
+        fun slotBox(i: Int): LayoutElement {
+            val slot = w.slots[i]
+            val cur = i == curIndex
+            val base = BAR_DP * when (slot.role) { DialModel.Role.RED -> 1f; DialModel.Role.AMBER -> 0.78f; else -> 0.5f }
+            val main = when (slot.role) { DialModel.Role.RED -> RED; DialModel.Role.AMBER -> AMBER; DialModel.Role.GREEN -> GREEN; DialModel.Role.NO_DATA -> NODATA }
+            val dim = when (slot.role) { DialModel.Role.RED -> RED_DIM; DialModel.Role.AMBER -> Palette.AMBER_DIM; DialModel.Role.GREEN -> GREEN_DIM; DialModel.Role.NO_DATA -> Palette.NODATA_DIM }
+            val m = ModifiersBuilders.Modifiers.Builder()
+            val bg = { c: Int -> ModifiersBuilders.Background.Builder().setColor(argb(c)).setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(1.5f)).build()).build() }
+            when (slot.kind) {
+                Ribbon.Kind.PAST -> m.setBackground(bg(dim))
+                Ribbon.Kind.TODAY -> m.setBackground(bg(main))
+                Ribbon.Kind.TOMORROW -> m.setBackground(bg((main and 0x00FFFFFF) or 0x2E000000))
+                    .setBorder(ModifiersBuilders.Border.Builder().setWidth(dp(1f)).setColor(argb(main)).build())
+                Ribbon.Kind.UNKNOWN -> m.setBorder(ModifiersBuilders.Border.Builder().setWidth(dp(1f)).setColor(argb(NODATA)).build())
             }
-            if (i > 0) row.addContent(Spacer.Builder().setWidth(dp(1f)).build())
-            row.addContent(
-                Box.Builder().setWidth(dp(o.slotDp)).setHeight(dp(if (cur) 26f else 20f))
+            if (cur) m.setBorder(ModifiersBuilders.Border.Builder().setWidth(dp(1.5f)).setColor(argb(WHITE)).build())
+            return Box.Builder().setWidth(dp(o.slotDp)).setHeight(dp(base + if (cur) 4f else 0f)).setModifiers(m.build()).build()
+        }
+
+        fun slotsRow(from: Int, to: Int): Row {
+            val row = Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_BOTTOM)
+            for (i in from until to) {
+                if (i > from) row.addContent(Spacer.Builder().setWidth(dp(Ribbon.SLOT_GAP_DP)).build())
+                row.addContent(slotBox(i))
+            }
+            return row.build()
+        }
+
+        val bar = Row.Builder().setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_BOTTOM)
+        if (cap < 0) bar.addContent(slotsRow(0, n)) else {
+            bar.addContent(slotsRow(0, cap)).addContent(Spacer.Builder().setWidth(dp(Ribbon.SLOT_GAP_DP)).build())
+            val known = w.tomorrowKnown
+            val tint = if (known) 0x1A60A5FA else 0x08FFFFFF
+            val edge = if (known) 0x6160A5FA else 0x2EFFFFFF
+            bar.addContent(
+                Box.Builder().setHeight(dp(BAR_DP + 6f)).setVerticalAlignment(LayoutElementBuilders.VERTICAL_ALIGN_BOTTOM)
                     .setModifiers(
                         ModifiersBuilders.Modifiers.Builder()
-                            .setBackground(
-                                ModifiersBuilders.Background.Builder().setColor(argb(color))
-                                    .setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(2f)).build()).build()
-                            )
-                            .apply {
-                                if (cur) setBorder(ModifiersBuilders.Border.Builder().setWidth(dp(1.5f)).setColor(argb(WHITE)).build())
-                            }
+                            .setPadding(ModifiersBuilders.Padding.Builder().setStart(dp(capPad)).setEnd(dp(capPad)).setBottom(dp(2f)).build())
+                            .setBackground(ModifiersBuilders.Background.Builder().setColor(argb(tint)).setCorner(ModifiersBuilders.Corner.Builder().setRadius(dp(5f)).build()).build())
+                            .setBorder(ModifiersBuilders.Border.Builder().setWidth(dp(1f)).setColor(argb(edge)).build())
                             .build()
                     )
+                    .addContent(slotsRow(cap, n))
                     .build()
             )
         }
-        return row.build()
-    }
 
-    /**
-     * The times under the window: its start, middle and end. The window starts at a half hour as often as at a whole
-     * one, and a label is only true where it stands: those times are written with their minutes ("18:30").
-     */
-    private fun windowTicks(now: ZonedDateTime, o: Opts): LayoutElement {
-        val first = DayLine.windowStart(now)
-        fun h(k: Int) = text(DayLine.tickLabel(first.plusMinutes(30L * k)), 10f, LABEL)
-        return Row.Builder().setWidth(dp(DayLine.WINDOW_SLOTS * o.slotDp + (DayLine.WINDOW_SLOTS - 1) * DayLine.SLOT_GAP_DP))
-            .addContent(h(0))
-            .addContent(Spacer.Builder().setWidth(expand()).build())
-            .addContent(h(12))
-            .addContent(Spacer.Builder().setWidth(expand()).build())
-            .addContent(h(DayLine.WINDOW_SLOTS))
+        // the names of the days with a line under each
+        val parts = ArrayList<Triple<Int, Int, Int>>() // from, to, 0 yesterday / 1 today / 2 tomorrow
+        if (w.todayStart > 0) parts += Triple(0, w.todayStart, 0)
+        parts += Triple(maxOf(w.todayStart, 0), if (cap >= 0) cap else n, 1)
+        if (cap >= 0) parts += Triple(cap, n, 2)
+        val names = Row.Builder()
+        val lines = Row.Builder()
+        for ((from, to, day) in parts) {
+            val partW = xOf(to - 1) + o.slotDp - xOf(from) + (if (day == 2) 2 * capPad + 2f else 0f)
+            val shown = partW >= 52f
+            val color = when (day) { 0 -> NODATA; 1 -> GREY; else -> if (w.tomorrowKnown) Palette.TOMORROW_LIGHT else LABEL }
+            val label = getString(when (day) { 0 -> R.string.yesterday; 1 -> R.string.today; else -> if (!w.tomorrowKnown && partW > 110f) R.string.tomorrow_expected else R.string.tomorrow })
+            names.addContent(
+                Box.Builder().setWidth(dp(partW)).setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_START)
+                    .addContent(if (shown) text(label, 10f, color, bold = true) else Spacer.Builder().setWidth(dp(1f)).build()).build()
+            )
+            lines.addContent(
+                Box.Builder().setWidth(dp(partW - 2f)).setHeight(dp(1.5f))
+                    .setModifiers(ModifiersBuilders.Modifiers.Builder().setBackground(ModifiersBuilders.Background.Builder().setColor(argb(if (shown) color else NODATA_LINE)).build()).build()).build()
+            ).addContent(Spacer.Builder().setWidth(dp(2f)).build())
+        }
+
+        // the hours under the dashes, at the places where the hour really is
+        val ticks = Row.Builder()
+        var cursor = 0f
+        for ((k, hour) in DayLine.hourTicks(w.start, n, 3)) {
+            val center = xOf(k) - Ribbon.SLOT_GAP_DP / 2f
+            val left = center - 9f
+            if (left < cursor || center < 8f || center > width - 8f) continue
+            ticks.addContent(Spacer.Builder().setWidth(dp(left - cursor)).build())
+            ticks.addContent(
+                Box.Builder().setWidth(dp(18f)).setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
+                    .addContent(text("%02d".format(hour), 10f, if (hour == 0) Palette.TOMORROW_LIGHT else LABEL, bold = hour == 0)).build()
+            )
+            cursor = left + 18f
+        }
+
+        return Column.Builder().setWidth(dp(width)).setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_START)
+            .addContent(names.build()).addContent(lines.build()).addContent(gap(3f))
+            .addContent(bar.build()).addContent(gap(1f)).addContent(ticks.build())
             .build()
     }
 
@@ -355,7 +411,10 @@ open class WattloTileService : TileService() {
             .build()
 
     private companion object {
-        const val RES_VERSION = "4"
+        const val RES_VERSION = "5"
+        /** Height of the tallest dash (an outage) of the ribbon, in dp. */
+        const val BAR_DP = 22f
+        const val NODATA_LINE = 0xFF22262B.toInt()
         /**
          * Half-hour layouts ahead (~6 h). A layout per slot is needed because the strip shifts every 30 min,
          * so a longer timeline means fewer tile rebuilds; real changes of the data call requestUpdate().

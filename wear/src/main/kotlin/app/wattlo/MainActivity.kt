@@ -1,6 +1,11 @@
 package app.wattlo
 
 import app.wattlo.core.R
+import app.wattlo.ArcRibbonStyle
+import app.wattlo.ArcRibbonView
+import app.wattlo.Ribbon
+import app.wattlo.RibbonData
+import app.wattlo.RibbonText
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
@@ -743,25 +748,15 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------------- the line and the stages
 
     /**
-     * A window of 12 hours around now as one line (3 h behind, 9 h ahead: a whole day would be too thin on a watch),
+     * The ribbon bent along the bottom of the round screen (3 h behind, 12 h ahead; tomorrow outlined in a capsule),
      * the coming changes, and tomorrow as a thin bar of its own (or a note that it is not published yet).
      */
     private fun lineBlocks(days: Map<LocalDate, BooleanArray>, maybe: Map<LocalDate, BooleanArray>, now: ZonedDateTime) {
         val yellow = Settings.maybeIsOff(this)
-        fun windowData(t: ZonedDateTime): LineBarData {
-            // labels stand where the hour really is (the window may start at a half hour)
-            val ticks = DayLine.hourTicks(DayLine.windowStart(t)).map { (k, h) ->
-                k / DayLine.WINDOW_SLOTS.toFloat() to "%02d".format(h)
-            }
-            val into = (t.minute % 30) / 30f
-            return LineBarData(
-                DayLine.windowRoles(days, maybe, yellow, t), DayLine.WINDOW_BEFORE,
-                (DayLine.WINDOW_BEFORE + into) / DayLine.WINDOW_SLOTS, ticks,
-            )
-        }
-        val bar = LineBarView(this, windowData(now), 34f, 11f)
-        lists.addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(6f).toInt() })
-        liveUpdate = { bar.setData(windowData(ZonedDateTime.now(Schedule.ZONE))) }
+        fun data(t: ZonedDateTime) = RibbonData(Ribbon.sliding(days, maybe, yellow, t), RibbonText.describe(this, days, maybe, yellow, t))
+        val bar = ArcRibbonView(this, data(now), ArcRibbonStyle(barDp = 16f))
+        lists.addView(bar, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply { topMargin = dp(4f).toInt() })
+        liveUpdate = { bar.setData(data(ZonedDateTime.now(Schedule.ZONE))) }
 
         lists.addView(label(11f, Palette.LABEL, bold = true).apply {
             text = getString(R.string.upcoming_title)
