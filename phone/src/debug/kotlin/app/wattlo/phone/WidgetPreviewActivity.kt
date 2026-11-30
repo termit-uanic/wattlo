@@ -64,7 +64,8 @@ class WidgetPreviewActivity : Activity() {
             background = android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF1C2B4A.toInt(), 0xFF2B1F3D.toInt(), 0xFF0F1722.toInt())
             )
-            addView(column)
+            // centred: on a tablet the column of widgets stays as wide as on a phone
+            addView(column, FrameLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT, android.view.Gravity.CENTER_HORIZONTAL))
         })
     }
 }

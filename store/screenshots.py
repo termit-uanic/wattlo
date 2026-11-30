@@ -29,6 +29,14 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 ADB = os.path.expanduser('~/Android/Sdk/platform-tools/adb')
 PKG = 'app.wattlo'
 PHONE, WATCH = 'emulator-5554', 'emulator-5556'
+
+# The phone emulator is also the "tablet": the screen size and density are overridden. Google Play wants 16:9 or 9:16 (each side
+# 320-3840 px for phones and 7" tablets, 1080-7680 px for 10" tablets).
+PROFILES = {
+    'phone':    (1080, 1920, 420),   # 411 x 731 dp
+    'tablet7':  (1080, 1920, 320),   # 540 x 960 dp
+    'tablet10': (1440, 2560, 320),   # 720 x 1280 dp
+}
 FIX = json.load(open(os.path.join(ROOT, 'fixtures', 'scenario.json'), encoding='utf-8'))
 
 
@@ -172,10 +180,11 @@ def shoot(dev, path):
 
 # ------------------------------------------------------------------ the phone
 
-def phone_prepare():
+def phone_prepare(profile='phone'):
     sh(PHONE, 'svc wifi disable; svc data disable')
     sh(PHONE, f'pm grant {PKG} android.permission.POST_NOTIFICATIONS')  # no "notifications are blocked" warning
-    sh(PHONE, 'wm size 1080x2160')          # Google Play: the long side is at most twice the short one
+    w, h, dpi = PROFILES[profile]
+    sh(PHONE, f'wm size {w}x{h}; wm density {dpi}')
     sh(PHONE, 'settings put global sysui_demo_allowed 1')
     for cmd in ('enter', ):
         sh(PHONE, f'am broadcast -a com.android.systemui.demo -e command {cmd}')
@@ -187,7 +196,7 @@ def phone_prepare():
 
 def phone_restore():
     sh(PHONE, 'am broadcast -a com.android.systemui.demo -e command exit')
-    sh(PHONE, 'wm size reset')
+    sh(PHONE, 'wm size reset; wm density reset')
     sh(PHONE, 'svc wifi enable; svc data enable')
     real_clock(PHONE)
 
@@ -208,13 +217,23 @@ def ui_tap_text(dev, text, retries=3):
     raise RuntimeError(f'no "{text}" on the screen of {dev}')
 
 
-def phone_scenes(scenario, lang, out):
-    d = os.path.join(out, 'phone')
-    NAV = {'now': (400, 1992), 'queues': (593, 1992), 'settings': (735, 1992)}
+def watch_online():
+    return WATCH in adb(PHONE, 'devices').split() or WATCH in subprocess.run([ADB, 'devices'], capture_output=True, text=True).stdout
+
+
+def phone_scenes(scenario, lang, out, profile='phone'):
+    d = os.path.join(out, profile)
+    w, h, dpi = PROFILES[profile]
+    dens = dpi / 160
+    # the pill with the three tabs is centred at the bottom; the offsets are measured in dp
+    nav_y = int(h - 64 * dens)
+    NAV = {'now': (int(w / 2 - 53 * dens), nav_y), 'queues': (int(w / 2 + 20 * dens), nav_y), 'settings': (int(w / 2 + 74 * dens), nav_y)}
+    with_watch = watch_online()
 
     def start(overrides=None, activity='.phone.MainActivity', extra=''):
         # the watch first: the two apps synchronise settings, and the watch must hold the same names
-        load(WATCH, 'wear', scenario, lang)
+        if with_watch:
+            load(WATCH, 'wear', scenario, lang)
         load(PHONE, 'phone', scenario, lang, overrides)
         sh(PHONE, f'am start -n {PKG}/app.wattlo{activity} {extra}')
         pause(4)
@@ -238,7 +257,7 @@ def phone_scenes(scenario, lang, out):
     start({'appView': 'RIBBON'})
     sh(PHONE, 'input tap %d %d' % NAV['settings']); pause(2)
     shoot(PHONE, os.path.join(d, '06-settings.png'))
-    sh(PHONE, 'input swipe 540 1700 540 500 400'); pause(1)
+    sh(PHONE, f'input swipe {w // 2} {int(h * 0.79)} {w // 2} {int(h * 0.23)} 400'); pause(1)
     shoot(PHONE, os.path.join(d, '07-settings-more.png'))
 
 
@@ -287,16 +306,19 @@ def main():
     ap.add_argument('--lang', default='uk,ru,en')
     ap.add_argument('--scenario', default='known,unknown')
     ap.add_argument('--only', choices=['phone', 'wear'])
+    ap.add_argument('--device', default='phone,tablet7,tablet10', help='phone-emulator profiles; tablets only in the known scenario')
     a = ap.parse_args()
     try:
-        if a.only != 'wear':
-            phone_prepare()
         for lang in a.lang.split(','):
             for scenario in a.scenario.split(','):
                 print(f'== {lang} / {scenario}')
                 out = os.path.join(ROOT, 'screenshots', lang, scenario)
                 if a.only != 'wear':
-                    phone_scenes(scenario, lang, out)
+                    for profile in a.device.split(','):
+                        if profile != 'phone' and scenario != 'known':
+                            continue
+                        phone_prepare(profile)
+                        phone_scenes(scenario, lang, out, profile)
                 if a.only != 'phone':
                     watch_scenes(scenario, lang, out)
     finally:

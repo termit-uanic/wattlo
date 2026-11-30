@@ -10,15 +10,15 @@ Power outage schedule on phone and Wear OS watch: countdown, widgets, alerts
 Is the power on right now, how long until it changes, and what comes next? Wattlo answers at a glance: on your phone, on the home screen and on your Wear OS watch.
 
 WATCH (Wear OS)
-• Tile: the state, a countdown, the time of the next change and a ring or strip of the coming hours
+• Four tiles to choose from: a radar (a ring that turns so that "now" is always at the top), the day ring, a line and an arc. They show the state, a countdown, the time of the next change and a soft glow of the state's colour behind the words
 • Watch face complication: "ON 4:53" / "OFF 0:37" with a progress arc
 • The app itself: the outages for today and tomorrow
 • Works on its own, without the phone; the countdown is calculated by the watch
 
 PHONE (Android)
-• Now: the state and the countdown, the day ring (one ring of 24 hours or two of 12) and the list of outages
-• Queues: your main queue plus extra ones with names of your own ("parents", "sister") to see several at once
-• Widgets in three sizes: the state, the state with a ring, today and tomorrow. Each widget has its own queue, background (dark, tinted by the state, transparent) and ring settings
+• Now: the state and the countdown, the day with a tail for tomorrow, the day ring (one ring of 24 hours or two of 12) and the lists of outages and coming changes. The hours that are over are a thin trace, the coming ones a thick band
+• Queues: your main queue plus extra ones with names of your own ("parents", "cottage") to see several at once
+• Widgets: a 4×1 strip, 4×2 and 4×4 charts with today's and tomorrow's outages, a 2×2 radar, a compact 2×1, the state with a ring. Each widget has its own queue, background (dark, tinted by the state, transparent) and ring settings
 • Reminders a few minutes before the power goes off and comes back, quiet hours, notifications when the schedule changes
 • How the tile and the watch app look can be set on the phone; the shared settings are synchronised between the phone and the watch
 
