@@ -5,9 +5,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- exact reminders: granted automatically on 33+, SCHEDULE_EXACT_ALARM on 31–32 -->
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <!-- exact reminders when the user allows it (Notify falls back to an inexact alarm otherwise).
+         USE_EXACT_ALARM is not declared: Google Play allows it only for alarm clock and calendar apps -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application>
         <!-- the other device's shared settings (Wear OS Data Layer); see SettingsSync -->
