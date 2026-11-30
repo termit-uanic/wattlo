@@ -52,6 +52,7 @@ class MainActivity : Activity() {
     private lateinit var notifyTomorrow: SwitchRow
     private lateinit var pushRow: SwitchRow
     private lateinit var quietRow: TextView
+    private lateinit var exactRow: TextView
     private lateinit var tileRow: TextView
     private lateinit var tileLabelsRow: TextView
     private lateinit var appViewRow: TextView
@@ -137,6 +138,7 @@ class MainActivity : Activity() {
         }
 
         quietRow = settingRow { pickQuiet() }
+        exactRow = settingRow { openExactAlarms() }
         tileRow = settingRow { pickTileRings() }
         tileLabelsRow = settingRow { pickTileLabels() }
         appViewRow = settingRow { pickAppView() }
@@ -170,7 +172,8 @@ class MainActivity : Activity() {
             add(notifyToday.card)
             add(notifyTomorrow.card)
             add(pushRow.card)
-            add(quietRow, last = true)
+            add(quietRow)
+            add(exactRow, last = true)
         }
 
         val col = LinearLayout(this).apply {
@@ -621,6 +624,28 @@ class MainActivity : Activity() {
             getString(if (Settings.appInnerLabels(this)) R.string.tile_labels_both else R.string.tile_labels_outer)
         )
         quietRow.text = getString(R.string.two_lines, getString(R.string.quiet_hours), quietLabel(Settings.quietFrom(this), Settings.quietTo(this)))
+        // exact reminders need a permission that the user gives in the system settings (Android 12 and later)
+        val exactAvailable = android.os.Build.VERSION.SDK_INT >= 31
+        exactRow.visibility = if (exactAvailable) View.VISIBLE else View.GONE
+        if (exactAvailable) {
+            val allowed = getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms()
+            exactRow.text = getString(
+                R.string.two_lines, getString(R.string.exact_alarms_title),
+                getString(if (allowed) R.string.exact_alarms_on else R.string.exact_alarms_off)
+            )
+        }
+    }
+
+    /** The page where the user allows exact alarms for the app, or else the app's own page in the system settings. */
+    private fun openExactAlarms() {
+        if (android.os.Build.VERSION.SDK_INT < 31) return
+        val uri = android.net.Uri.parse("package:$packageName")
+        val ok = runCatching {
+            startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, uri))
+        }.isSuccess
+        if (!ok) runCatching {
+            startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
+        }
     }
 
     private fun hourLabel(h: Int) = "%02d:00".format(h)

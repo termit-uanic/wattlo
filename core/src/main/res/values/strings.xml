@@ -177,4 +177,7 @@
     <string name="ribbon_expected">expected</string>
     <string name="tile_radar_name">Wattlo · radar</string>
     <string name="tile_arc_name">Wattlo · arc</string>
+    <string name="exact_alarms_title">Exact reminders</string>
+    <string name="exact_alarms_on">Allowed</string>
+    <string name="exact_alarms_off">Off: a reminder may come a few minutes early. Tap to allow</string>
 </resources>

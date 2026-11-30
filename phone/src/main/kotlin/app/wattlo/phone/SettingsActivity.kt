@@ -62,6 +62,7 @@ class SettingsActivity : Activity() {
     private lateinit var viewRow: TextView
     private lateinit var wearViewRow: TextView
     private lateinit var quietRow: TextView
+    private lateinit var exactRow: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -131,6 +132,7 @@ class SettingsActivity : Activity() {
             render()
         }
         quietRow = ui.groupRow(R.drawable.ic_clock) { pickQuiet() }
+        exactRow = ui.groupRow(R.drawable.ic_bell) { openExactAlarms() }
 
         val pad = ui.dp(16f).toInt()
         val gap = 8f
@@ -151,7 +153,7 @@ class SettingsActivity : Activity() {
             addView(watchGroup, ui.lp())
 
             addView(ui.section(getString(CoreR.string.notifications)))
-            addView(ui.group(notifyOffRow, notifyOnRow, notifyToday.card, notifyTomorrow.card, pushRow.card, quietRow), ui.lp())
+            addView(ui.group(notifyOffRow, notifyOnRow, notifyToday.card, notifyTomorrow.card, pushRow.card, quietRow, exactRow), ui.lp())
 
             addView(ui.section(getString(R.string.background_title)))
             addView(ui.label(13f, Palette.LABEL).apply {
@@ -595,5 +597,16 @@ class SettingsActivity : Activity() {
             if (!QuietHours.enabled(Settings.quietFrom(this), Settings.quietTo(this))) getString(CoreR.string.quiet_off)
             else getString(CoreR.string.time_range, hourLabel(Settings.quietFrom(this)), hourLabel(Settings.quietTo(this)))
         )
+        // exact reminders need a permission that the user gives in the system settings (Android 12 and later)
+        val exactAvailable = android.os.Build.VERSION.SDK_INT >= 31
+        ui.setRowVisible(exactRow, exactAvailable)
+        if (exactAvailable) {
+            val allowed = getSystemService(android.app.AlarmManager::class.java).canScheduleExactAlarms()
+            exactRow.text = getString(
+                CoreR.string.two_lines, getString(CoreR.string.exact_alarms_title),
+                getString(if (allowed) CoreR.string.exact_alarms_on else CoreR.string.exact_alarms_off)
+            )
+            exactRow.setTextColor(Palette.GREY)
+        }
     }
 }

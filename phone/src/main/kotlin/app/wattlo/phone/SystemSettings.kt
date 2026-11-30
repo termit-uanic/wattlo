@@ -32,6 +32,13 @@ fun Activity.askNotificationPermission() {
     }
 }
 
+/** The page where the user allows exact alarms for the app (Android 12+), or else the app's own page. */
+fun Activity.openExactAlarms() {
+    if (android.os.Build.VERSION.SDK_INT < 31) return
+    val intent = Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))
+    if (!tryStart(intent)) openAppDetails()
+}
+
 /** The autostart page of the vendor's security app (Xiaomi), or else the app's own page in the system settings. */
 fun Activity.openAutostart() {
     val xiaomi = Intent().setComponent(

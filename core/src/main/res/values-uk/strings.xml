@@ -156,4 +156,7 @@
     <string name="ribbon_expected">очікується</string>
     <string name="tile_radar_name">Wattlo · радар</string>
     <string name="tile_arc_name">Wattlo · дуга</string>
+    <string name="exact_alarms_title">Точні нагадування</string>
+    <string name="exact_alarms_on">Дозволено</string>
+    <string name="exact_alarms_off">Вимкнено: нагадування може прийти на кілька хвилин раніше. Натисніть, щоб дозволити</string>
 </resources>
