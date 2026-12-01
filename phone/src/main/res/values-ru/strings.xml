@@ -112,4 +112,15 @@
     <string name="widget_stat_tomorrow">Завтра</string>
     <string name="widget_radar_label">Радар</string>
     <string name="widget_radar_then">далее %1$s</string>
+    <string name="widget_unit_countdown_label">Отсчёт</string>
+    <string name="widget_unit_next_label">Сейчас и дальше</string>
+    <string name="widget_unit_period_label">Кольцо периода</string>
+    <string name="widget_unit_change_label">Время смены</string>
+    <string name="widget_unit_left_on">свет ещё</string>
+    <string name="widget_unit_left_off">без света ещё</string>
+    <string name="widget_unit_left_switching">переключение</string>
+    <string name="widget_unit_next_off">отключение</string>
+    <string name="widget_unit_next_on">включение</string>
+    <string name="widget_unit_at_off">отключение в</string>
+    <string name="widget_unit_at_on">включение в</string>
 </resources>

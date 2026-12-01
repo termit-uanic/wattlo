@@ -11,7 +11,8 @@ import app.wattlo.Schedule
 /**
  * A day as a horizontal bar of half-hour dashes (the same colours as the ring), for the widgets: drawn into a bitmap
  * that the ImageView stretches to its width. The current moment is a white line, past dashes are dimmed, and the
- * hours 00 06 12 18 24 can be written above.
+ * hours 00 06 12 18 24 can be written above. As in the ribbon, an outage is a tall dash and power a low one, so the
+ * state can be read without the colour (see RibbonPainter).
  */
 object WidgetBar {
     private const val PAD = 4
@@ -34,8 +35,9 @@ object WidgetBar {
         val r = RectF()
         val radius = minOf(slotW / 2 - 1f, 8f)
         for (i in 0 until Schedule.SLOTS) {
-            paint.color = color(DialModel.roleOf(flags, maybe, i, yellowAsOutage), DialModel.isPast(i, curSlot))
-            r.set(i * slotW + gap / 2, top, (i + 1) * slotW - gap / 2, top + BAR)
+            val role = DialModel.roleOf(flags, maybe, i, yellowAsOutage)
+            paint.color = color(role, DialModel.isPast(i, curSlot))
+            r.set(i * slotW + gap / 2, top + BAR * (1f - heightFraction(role)), (i + 1) * slotW - gap / 2, top + BAR)
             cv.drawRoundRect(r, radius, radius, paint)
         }
         if (nowMinute >= 0) {
@@ -55,6 +57,13 @@ object WidgetBar {
             }
         }
         return bmp
+    }
+
+    /** The same proportions as the ribbon: an outage is full height, a possible one a bit lower, power half. */
+    private fun heightFraction(role: DialModel.Role): Float = when (role) {
+        DialModel.Role.RED -> 1f
+        DialModel.Role.AMBER -> 0.78f
+        else -> 0.5f
     }
 
     private fun color(role: DialModel.Role, past: Boolean): Int = when (role) {

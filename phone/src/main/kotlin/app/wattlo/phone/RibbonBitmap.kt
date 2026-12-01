@@ -32,3 +32,27 @@ object RadarBitmap {
         return bmp
     }
 }
+
+/** The ring of the 1x1 period widget: a dim track and over it the arc of what is left of the phase, from 12 o'clock. */
+object PeriodRingBitmap {
+    fun render(c: Context, fraction: Float, color: Int, sizeDp: Float): Bitmap {
+        val d = c.resources.displayMetrics.density
+        val size = (sizeDp * d).toInt().coerceIn(120, 720)
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val cv = Canvas(bmp)
+        val stroke = size * 0.095f
+        val box = android.graphics.RectF(stroke / 2, stroke / 2, size - stroke / 2, size - stroke / 2)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = stroke
+            strokeCap = android.graphics.Paint.Cap.ROUND
+        }
+        paint.color = 0xFF2A2D33.toInt()
+        cv.drawArc(box, -90f, 360f, false, paint)
+        if (fraction > 0.004f) {
+            paint.color = color
+            cv.drawArc(box, -90f, 360f * fraction.coerceAtMost(1f), false, paint)
+        }
+        return bmp
+    }
+}

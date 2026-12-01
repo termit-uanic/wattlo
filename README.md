@@ -143,6 +143,23 @@ Release-збірка проходить через R8 і підписана debu
 
 Версія обох застосунків задана в `gradle.properties` (`appVersion`, `versionSuffix`), номер збірки передається як `-PbuildNo=N`; код версії рахує `gradle/versioning.gradle.kts` (телефон `101000000`, годинник `201000000`).
 
+### Картинки віджетів у списку лаунчера
+
+У списку віджетів лаунчер показує не іконку застосунку, а картинку кожного віджета (`android:previewImage`). Це статичні PNG у `phone/src/main/res/drawable-nodpi`, `drawable-uk-nodpi`, `drawable-ru-nodpi`, і вони **не слідують за кодом**. **Змінили віджет (вигляд, тексти, розмір) або додали новий — перегенеруйте картинки й закомітьте їх:**
+```bash
+./gradlew :phone:installDebug            # на емуляторі emulator-5554
+python3 store/render_widget_previews.py
+```
+Той самий запуск збирає й картинку з усіма віджетами для Google Play (`store/play/<мова>/phone/7.png` після `python3 store/make_play_set.py`): її теж треба замінити в магазині з наступним оновленням. Новий віджет потребує ще рядка в `exportPreviews` (`WidgetPreviewActivity`) і `android:previewImage` у його `res/xml/widget_*.xml`; тест `WidgetPreviewPicturesTest` ловить віджет без картинки, але не застарілу картинку.
+
+### Картинки тайлів на годиннику
+
+У списку «додати тайл» на годиннику кожен тайл має власну картинку (`androidx.wear.tiles.PREVIEW`): `tile_preview_ring|radar|arc|line.png` у `wear/src/main/res/drawable-nodpi`, `drawable-uk-nodpi`, `drawable-ru-nodpi`. Це зрізи зі скриншотів тайлів (ті самі дані, що в усіх скриншотах для магазину), вони статичні й **не слідують за кодом**. **Змінили тайл (вигляд, тексти) або додали новий — перегенеруйте картинки й закомітьте їх:**
+```bash
+python3 store/render_tile_previews.py --shoot     # потрібен емулятор годинника emulator-5556 зі встановленою debug-збіркою
+```
+Новий тайл потребує ще рядка в `TILES` у скрипті та власного `PREVIEW` у маніфесті; тест `TilePreviewPicturesTest` ловить тайл без власної картинки, але не застарілу картинку.
+
 ## Як це влаштовано
 
 | Модуль | Файл | Що робить |

@@ -32,3 +32,21 @@ zone, app language and a clean status bar, and puts the real time and the networ
 
 The widget pictures are made by the debug-only `WidgetPreviewActivity` (`--es page store1|store2`); the watch tiles are
 taken from the carousel in the order radar, ring, arc, line.
+
+## Widget pictures for the launcher
+
+`store/render_widget_previews.py` draws every widget from the same data set (the fixed moment and the queues above) and
+writes the pictures of the launcher's list of widgets (`android:previewImage`) to `phone/src/main/res/drawable[-uk|-ru]-nodpi/`.
+The pictures are static: **when a widget changes, run the script and commit the result.** Details are in the docstring of the script.
+
+The same run makes the store picture with all the widgets (`store/render_widgets_overview.py`, 1920x1080, one per language:
+`store/screenshots/<lang>/known/phone/07-widgets-all.png`); `store/make_play_set.py` puts it into `store/play/<lang>/phone/7.png`, the 7th
+phone picture of the Google Play page. **After a change of the widgets the store picture must be replaced on Google Play with the next update**
+(run `render_widget_previews.py`, then `make_play_set.py`, and upload `store/play/<lang>/phone/7.png`).
+
+## Tile pictures for the watch
+
+`store/render_tile_previews.py` cuts the pictures of the "add a tile" list on the watch (`androidx.wear.tiles.PREVIEW`) from the tile screenshots of
+`store/screenshots.py` (`wear/src/main/res/drawable[-uk|-ru]-nodpi/tile_preview_<ring|radar|arc|line>.png`). They are static: **when a tile changes,
+run `python3 store/render_tile_previews.py --shoot` (it takes new watch screenshots first) and commit the result.** The tile screenshots of
+different tiles are taken a minute or so apart, so the time left may differ by a minute from picture to picture.

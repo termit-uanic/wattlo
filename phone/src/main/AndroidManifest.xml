@@ -53,6 +53,55 @@
             android:exported="false"
             android:label="@string/settings" />
 
+        <!-- the widgets in the order of their size: some launchers (HyperOS) list them as declared here -->
+        <receiver
+            android:name=".CountdownWidget"
+            android:exported="true"
+            android:label="@string/widget_unit_countdown_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_unit_countdown" />
+        </receiver>
+
+        <receiver
+            android:name=".NextWidget"
+            android:exported="true"
+            android:label="@string/widget_unit_next_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_unit_next" />
+        </receiver>
+
+        <receiver
+            android:name=".PeriodWidget"
+            android:exported="true"
+            android:label="@string/widget_unit_period_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_unit_period" />
+        </receiver>
+
+        <receiver
+            android:name=".ChangeTimeWidget"
+            android:exported="true"
+            android:label="@string/widget_unit_change_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_unit_change" />
+        </receiver>
+
         <receiver
             android:name=".SmallWidget"
             android:exported="true"
@@ -66,6 +115,30 @@
         </receiver>
 
         <receiver
+            android:name=".RadarWidget"
+            android:exported="true"
+            android:label="@string/widget_radar_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_radar" />
+        </receiver>
+
+        <receiver
+            android:name=".RibbonStripWidget"
+            android:exported="true"
+            android:label="@string/widget_strip_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ribbon_strip" />
+        </receiver>
+
+        <receiver
             android:name=".MediumWidget"
             android:exported="true"
             android:label="@string/widget_medium_label">
@@ -75,6 +148,18 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_medium" />
+        </receiver>
+
+        <receiver
+            android:name=".BarsWidget"
+            android:exported="true"
+            android:label="@string/widget_bars_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_bars" />
         </receiver>
 
         <receiver
@@ -102,18 +187,6 @@
         </receiver>
 
         <receiver
-            android:name=".BarsWidget"
-            android:exported="true"
-            android:label="@string/widget_bars_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_bars" />
-        </receiver>
-
-        <receiver
             android:name=".EventsWidget"
             android:exported="true"
             android:label="@string/widget_events_label">
@@ -126,18 +199,6 @@
         </receiver>
 
         <receiver
-            android:name=".RibbonStripWidget"
-            android:exported="true"
-            android:label="@string/widget_strip_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_ribbon_strip" />
-        </receiver>
-
-        <receiver
             android:name=".HorizonWidget"
             android:exported="true"
             android:label="@string/widget_horizon_label">
@@ -147,18 +208,6 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_horizon" />
-        </receiver>
-
-        <receiver
-            android:name=".RadarWidget"
-            android:exported="true"
-            android:label="@string/widget_radar_label">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_radar" />
         </receiver>
 
         <activity

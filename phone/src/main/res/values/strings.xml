@@ -112,4 +112,15 @@
     <string name="widget_stat_tomorrow">Tomorrow</string>
     <string name="widget_radar_label">Radar</string>
     <string name="widget_radar_then">then %1$s</string>
+    <string name="widget_unit_countdown_label">Countdown</string>
+    <string name="widget_unit_next_label">Now and next</string>
+    <string name="widget_unit_period_label">Period ring</string>
+    <string name="widget_unit_change_label">Change time</string>
+    <string name="widget_unit_left_on">power for</string>
+    <string name="widget_unit_left_off">no power for</string>
+    <string name="widget_unit_left_switching">switching</string>
+    <string name="widget_unit_next_off">power off</string>
+    <string name="widget_unit_next_on">power on</string>
+    <string name="widget_unit_at_off">power off at</string>
+    <string name="widget_unit_at_on">power on at</string>
 </resources>

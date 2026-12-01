@@ -18,13 +18,18 @@ import app.wattlo.Schedule
 import app.wattlo.Settings
 import app.wattlo.Store
 import app.wattlo.Ribbon
+import app.wattlo.RibbonPainter
 import app.wattlo.RibbonStyle
 import app.wattlo.RibbonText
 import app.wattlo.core.R as CoreR
 import java.time.Duration
 import java.time.ZonedDateTime
 
-/** Three home-screen widgets: a compact status, a status with the day ring, and today with tomorrow. */
+/**
+ * Three home-screen widgets: a compact status, a status with the day ring, and today with tomorrow (more below).
+ * The pictures of the widgets in the launcher's list are static files: when a widget changes, run
+ * store/render_widget_previews.py and commit them (see the docstring there).
+ */
 class SmallWidget : AppWidgetProvider() {
     override fun onUpdate(c: Context, m: AppWidgetManager, ids: IntArray) = Widgets.update(c, m, this::class.java, ids)
     override fun onAppWidgetOptionsChanged(c: Context, m: AppWidgetManager, id: Int, o: Bundle) =
@@ -79,6 +84,18 @@ class HorizonWidget : WidgetProviderBase()
 
 /** 2x2: the radar ring, now at the top, with the state and the countdown in its middle. */
 class RadarWidget : WidgetProviderBase()
+
+/** 1x1: the state, the time left to the change and when it comes. */
+class CountdownWidget : WidgetProviderBase()
+
+/** 1x1: the top half in the colour of the state with the time left, the bottom half what comes next. */
+class NextWidget : WidgetProviderBase()
+
+/** 1x1: a ring that shrinks while the current period runs out. */
+class PeriodWidget : WidgetProviderBase()
+
+/** 1x1: the clock time of the next change in big digits. */
+class ChangeTimeWidget : WidgetProviderBase()
 
 /** The minute tick: redraws the widgets so that the countdown is always right, and plans the next tick. */
 class WidgetTickReceiver : BroadcastReceiver() {
@@ -157,6 +174,7 @@ object Widgets {
         SmallWidget::class.java, MediumWidget::class.java, LargeWidget::class.java,
         TodayWidget::class.java, BarsWidget::class.java, EventsWidget::class.java,
         RibbonStripWidget::class.java, HorizonWidget::class.java, RadarWidget::class.java,
+        CountdownWidget::class.java, NextWidget::class.java, PeriodWidget::class.java, ChangeTimeWidget::class.java,
     )
 
     /** Redraws every widget of the app; plans the next minute tick while there is one, cancels it otherwise. */
@@ -196,16 +214,20 @@ object Widgets {
         MediumWidget::class.java -> medium(c, snap, w, ring)
         TodayWidget::class.java -> today(c, snap, ring)
         BarsWidget::class.java -> bars(c, snap, w, h)
-        RibbonStripWidget::class.java -> ribbonStrip(c, snap, w)
+        RibbonStripWidget::class.java -> ribbonStrip(c, snap, w, h)
         HorizonWidget::class.java -> horizon(c, snap, w, h)
         RadarWidget::class.java -> radar(c, snap, w, h)
         EventsWidget::class.java -> events(c, snap, h, ring)
+        CountdownWidget::class.java -> unitCountdown(c, snap)
+        NextWidget::class.java -> unitNext(c, snap)
+        PeriodWidget::class.java -> unitPeriod(c, snap, w, h)
+        ChangeTimeWidget::class.java -> unitChange(c, snap)
         else -> large(c, snap, h, ring)
     }
 
     /** A widget as it would be drawn at [widthDp] x [heightDp] now, for the preview screen of the debug build. */
-    internal fun preview(c: Context, provider: Class<*>, widthDp: Int, heightDp: Int): RemoteViews {
-        val snap = Snapshot(c, ZonedDateTime.now(Schedule.ZONE), null)
+    internal fun preview(c: Context, provider: Class<*>, widthDp: Int, heightDp: Int, now: ZonedDateTime = ZonedDateTime.now(Schedule.ZONE)): RemoteViews {
+        val snap = Snapshot(c, now, null)
         val v = views(c, provider, snap, widthDp, heightDp, ringConfig(c, -1))
         v.setImageViewResource(R.id.bg, background(BG_DARK, snap))
         return v
@@ -349,7 +371,16 @@ object Widgets {
         v.setInt(R.id.dot, "setColorFilter", s.color)
         v.setTextViewText(R.id.state, s.stateWord)
         v.setTextViewText(R.id.range, s.range)
-        v.setTextViewText(R.id.line2, s.next)
+        // two cells are about 160 dp wide: "Then no power 21:30 – 24:00" does not fit and was cut off, so the narrow widget says
+        // how long the next phase lasts ("then 2h 30m") in the colour of that phase; the time of the change is in the range above
+        val narrow = widthDp < 200
+        if (narrow && s.thenShort.isNotEmpty()) {
+            v.setTextViewText(R.id.line2, cap(s.thenShort))
+            v.setTextColor(R.id.line2, if (s.thenIsOff) Palette.RED else Palette.GREEN)
+        } else {
+            v.setTextViewText(R.id.line2, s.next)
+            v.setTextColor(R.id.line2, Palette.LABEL)
+        }
         v.setTextViewText(R.id.countdown, s.countdown)
         // a wide compact widget has room for the countdown on the right
         if (!tall) v.setViewVisibility(R.id.countdown, if (widthDp >= 200 && s.st != null) android.view.View.VISIBLE else android.view.View.GONE)
@@ -546,15 +577,130 @@ object Widgets {
         return v
     }
 
-    /** 4x1: the state with the time of the change, the countdown in the colour of the state, and the ribbon. */
-    private fun ribbonStrip(c: Context, s: Snapshot, widthDp: Int): RemoteViews {
-        val v = RemoteViews(c.packageName, R.layout.widget_ribbon_strip)
+    /** A cell lower than this (dp) gets the tight strip: no day names, a thick ribbon with the hours under it. */
+    private const val STRIP_LOW_DP = 100
+
+    /**
+     * 4x1: the state with the time of the change, the countdown in the colour of the state, and the ribbon. The ribbon
+     * is drawn for the real height of the widget: a bitmap taller than the cell would be shrunk by the ImageView
+     * (launchers like HyperOS give a 1-cell widget about 75 dp), leaving a small ribbon with tiny labels.
+     */
+    private fun ribbonStrip(c: Context, s: Snapshot, widthDp: Int, heightDp: Int): RemoteViews {
+        val low = heightDp in 1 until STRIP_LOW_DP // 0: the launcher has not told the size yet
+        val v = RemoteViews(c.packageName, if (low) R.layout.widget_ribbon_strip_low else R.layout.widget_ribbon_strip)
         v.setInt(R.id.dot, "setColorFilter", s.color)
         v.setTextViewText(R.id.state, if (s.st == null || s.until.isEmpty()) s.stateWord else s.stateWord + " · " + s.until)
         v.setTextViewText(R.id.countdown, s.countdown)
         v.setTextColor(R.id.countdown, s.color)
-        v.setImageViewBitmap(R.id.ribbon, s.ribbon((widthDp - 28).coerceAtLeast(160).toFloat(), RibbonStyle(barDp = 22f)))
+        // what the paddings and the text line of the layout take, dp
+        val chrome = if (low) 30 else 38
+        val avail = ((if (heightDp > 0) heightDp else 105) - chrome).coerceAtLeast(24)
+        v.setImageViewBitmap(R.id.ribbon, s.ribbon((widthDp - 28).coerceAtLeast(160).toFloat(), stripStyle(c, avail.toFloat(), low)))
         v.setContentDescription(R.id.ribbon, s.description)
+        return v
+    }
+
+    /** The thickest ribbon that fits into [availDp]; a low cell gets the hours but not the day names. */
+    private fun stripStyle(c: Context, availDp: Float, low: Boolean): RibbonStyle {
+        val painter = RibbonPainter(c)
+        val d = c.resources.displayMetrics.density
+        var bar = if (low) 28f else 26f
+        while (bar > 8f) {
+            val st = RibbonStyle(barDp = bar, labelSp = if (low) 10f else 11f, chips = !low, ticks = true)
+            if (painter.height(st) / d <= availDp) return st
+            bar -= 1f
+        }
+        return RibbonStyle(barDp = 8f, chips = false, ticks = false)
+    }
+
+
+    // ---------------------------------------------------------------- 1x1
+
+    /** What comes after the current phase has the opposite colour: green after an outage, red after power. */
+    private fun nextColor(s: Snapshot) = if (s.st?.off == true) Palette.GREEN else Palette.RED
+
+    /** The time of the next change, or "…" while the data ends before it. */
+    private fun nextTime(s: Snapshot) = s.until.ifEmpty { if (s.st == null) "" else "…" }
+
+    /** Every line of the 1x1 widgets starts with a capital letter, like the state word does. */
+    private fun cap(t: String) = t.replaceFirstChar { it.uppercase() }
+
+    /** "power for", "no power for", "switching for": what the time left refers to. */
+    private fun leftWord(c: Context, s: Snapshot): String {
+        val st = s.st ?: return s.stateWord
+        return c.getString(
+            when { s.switching -> R.string.widget_unit_left_switching; st.off -> R.string.widget_unit_left_off; else -> R.string.widget_unit_left_on }
+        )
+    }
+
+    /** Dark text for the half of the card that is filled with the colour of the state. */
+    private fun onState(s: Snapshot): Int = when (s.color) {
+        Palette.GREEN -> 0xFF0B3D1F.toInt()
+        Palette.RED -> 0xFF4A1215.toInt()
+        Palette.AMBER -> 0xFF4A3000.toInt()
+        else -> 0xFF14161A.toInt()
+    }
+
+    /** A: the state, the time left in the colour of the state, "until 02:00". */
+    private fun unitCountdown(c: Context, s: Snapshot): RemoteViews {
+        val v = RemoteViews(c.packageName, R.layout.widget_unit_countdown)
+        v.setTextViewText(R.id.state, s.stateWord)
+        v.setTextViewText(R.id.countdown, s.countdown)
+        v.setTextColor(R.id.countdown, s.color)
+        v.setTextViewText(R.id.until, if (s.until.isEmpty()) "" else cap(c.getString(CoreR.string.until_time, s.until)))
+        v.setContentDescription(R.id.root, s.description)
+        return v
+    }
+
+    /** C2: the top half says how long this lasts, the bottom half what comes next and when. */
+    private fun unitNext(c: Context, s: Snapshot): RemoteViews {
+        val v = RemoteViews(c.packageName, R.layout.widget_unit_next)
+        v.setInt(R.id.top, "setColorFilter", s.color)
+        val on = onState(s)
+        v.setTextViewText(R.id.topLabel, cap(leftWord(c, s)))
+        v.setTextColor(R.id.topLabel, on)
+        v.setTextViewText(R.id.topValue, s.countdown)
+        v.setTextColor(R.id.topValue, on)
+        v.setTextViewText(R.id.nextLabel, if (s.st == null) "" else cap(c.getString(if (s.st.off) R.string.widget_unit_next_on else R.string.widget_unit_next_off)))
+        v.setTextColor(R.id.nextLabel, nextColor(s))
+        v.setTextViewText(R.id.nextTime, nextTime(s))
+        v.setContentDescription(R.id.root, s.description)
+        return v
+    }
+
+    /** D: the ring is the share of the current phase that is left; the time left in the middle. */
+    private fun unitPeriod(c: Context, s: Snapshot, widthDp: Int, heightDp: Int): RemoteViews {
+        val v = RemoteViews(c.packageName, R.layout.widget_unit_period)
+        val total = s.st?.let { Duration.between(it.since, it.changeAt) }
+        val left = s.st?.remaining(s.now)
+        // the data may end before the change: the length of the phase is then unknown, the ring is full
+        val fraction = if (s.st == null || s.st.changeIsMinimum || total == null || left == null || total.isZero) 1f
+        else (left.toMillis().toFloat() / total.toMillis()).coerceIn(0f, 1f)
+        val size = minOf(widthDp, heightDp).coerceIn(40, 200)
+        v.setImageViewBitmap(R.id.ring, PeriodRingBitmap.render(c, fraction, s.color, size.toFloat()))
+        v.setTextViewText(R.id.countdown, s.countdown)
+        v.setTextColor(R.id.countdown, s.color)
+        v.setInt(R.id.nextDot, "setColorFilter", nextColor(s))
+        v.setViewVisibility(R.id.nextDot, if (s.st == null) android.view.View.GONE else android.view.View.VISIBLE)
+        v.setTextViewText(R.id.nextTime, nextTime(s))
+        v.setContentDescription(R.id.root, s.description)
+        return v
+    }
+
+    /** E: "power off at 02:00" in big digits, the state above it and the time left below. */
+    private fun unitChange(c: Context, s: Snapshot): RemoteViews {
+        val v = RemoteViews(c.packageName, R.layout.widget_unit_change)
+        v.setTextViewText(R.id.state, s.stateWord)
+        v.setTextColor(R.id.state, s.color)
+        v.setTextViewText(R.id.atLabel, if (s.st == null) "" else cap(c.getString(if (s.st.off) R.string.widget_unit_at_on else R.string.widget_unit_at_off)))
+        v.setTextColor(R.id.atLabel, nextColor(s))
+        v.setTextViewText(R.id.time, nextTime(s))
+        v.setTextViewText(R.id.left, when {
+            s.st == null -> ""
+            s.st.changeIsMinimum -> s.countdown
+            else -> cap(c.getString(R.string.widget_in, s.countdown))
+        })
+        v.setContentDescription(R.id.root, s.description)
         return v
     }
 

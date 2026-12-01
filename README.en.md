@@ -143,6 +143,23 @@ The release build goes through R8 and is signed with this computer's debug key. 
 
 The version of both apps is set in `gradle.properties` (`appVersion`, `versionSuffix`), the build number is passed as `-PbuildNo=N`; the version code is calculated by `gradle/versioning.gradle.kts` (phone `101000000`, watch `201000000`).
 
+### Widget pictures in the launcher's list
+
+The launcher's list of widgets shows a picture of every widget (`android:previewImage`) instead of the app icon. They are static PNGs in `phone/src/main/res/drawable-nodpi`, `drawable-uk-nodpi` and `drawable-ru-nodpi`, and they **do not follow the code**. **When you change a widget (its look, texts or size) or add a new one, regenerate the pictures and commit them:**
+```bash
+./gradlew :phone:installDebug            # on the emulator emulator-5554
+python3 store/render_widget_previews.py
+```
+The same run makes the picture with all the widgets for Google Play (`store/play/<lang>/phone/7.png` after `python3 store/make_play_set.py`); replace it in the store with the next update too. A new widget also needs a line in `exportPreviews` (`WidgetPreviewActivity`) and `android:previewImage` in its `res/xml/widget_*.xml`; `WidgetPreviewPicturesTest` catches a widget without a picture, but not an outdated one.
+
+### Tile pictures on the watch
+
+In the "add a tile" list on the watch every tile has a picture of its own (`androidx.wear.tiles.PREVIEW`): `tile_preview_ring|radar|arc|line.png` in `wear/src/main/res/drawable-nodpi`, `drawable-uk-nodpi` and `drawable-ru-nodpi`. They are cut from the tile screenshots (the same data as every store screenshot), they are static and **do not follow the code**. **When you change a tile (its look or texts) or add a new one, regenerate the pictures and commit them:**
+```bash
+python3 store/render_tile_previews.py --shoot     # needs the watch emulator emulator-5556 with the debug build installed
+```
+A new tile also needs a line in `TILES` in the script and a `PREVIEW` of its own in the manifest; `TilePreviewPicturesTest` catches a tile without a picture of its own, but not an outdated picture.
+
 ## How it is built
 
 | Module | File | What it does |
