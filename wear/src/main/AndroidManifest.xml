@@ -45,7 +45,7 @@
             </intent-filter>
             <meta-data
                 android:name="androidx.wear.tiles.PREVIEW"
-                android:resource="@drawable/ic_tile_preview" />
+                android:resource="@drawable/tile_preview_ring" />
         </service>
 
         <service
@@ -59,7 +59,7 @@
             </intent-filter>
             <meta-data
                 android:name="androidx.wear.tiles.PREVIEW"
-                android:resource="@drawable/ic_tile_preview" />
+                android:resource="@drawable/tile_preview_radar" />
         </service>
 
         <service
@@ -73,7 +73,7 @@
             </intent-filter>
             <meta-data
                 android:name="androidx.wear.tiles.PREVIEW"
-                android:resource="@drawable/ic_tile_preview" />
+                android:resource="@drawable/tile_preview_arc" />
         </service>
 
         <service
@@ -87,7 +87,7 @@
             </intent-filter>
             <meta-data
                 android:name="androidx.wear.tiles.PREVIEW"
-                android:resource="@drawable/ic_tile_preview" />
+                android:resource="@drawable/tile_preview_line" />
         </service>
 
         <service
