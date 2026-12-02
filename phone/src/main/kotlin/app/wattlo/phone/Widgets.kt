@@ -625,6 +625,18 @@ object Widgets {
     /** Every line of the 1x1 widgets starts with a capital letter, like the state word does. */
     private fun cap(t: String) = t.replaceFirstChar { it.uppercase() }
 
+    /**
+     * A one-cell widget is about 61 dp wide on HyperOS (the text gets 45 dp) and the font may be larger than the default: "No power"
+     * is "Немає", not "Світла немає". "No data" keeps its words.
+     */
+    private fun unitState(c: Context, s: Snapshot): String {
+        val st = s.st ?: return s.stateWord
+        return c.getString(when { s.switching -> R.string.widget_unit_state_maybe; st.off -> R.string.widget_unit_state_off; else -> R.string.widget_unit_state_on })
+    }
+
+    /** "1h 30m" in two lines ("1h" over "30m") when it is too long for the width of a one-cell widget; short ones stay as they are. */
+    private fun stack(t: String): String = if (t.length > 6 && ' ' in t) t.replaceFirst(" ", "\n") else t
+
     /** "power for", "no power for", "switching for": what the time left refers to. */
     private fun leftWord(c: Context, s: Snapshot): String {
         val st = s.st ?: return s.stateWord
@@ -644,8 +656,8 @@ object Widgets {
     /** A: the state, the time left in the colour of the state, "until 02:00". */
     private fun unitCountdown(c: Context, s: Snapshot): RemoteViews {
         val v = RemoteViews(c.packageName, R.layout.widget_unit_countdown)
-        v.setTextViewText(R.id.state, s.stateWord)
-        v.setTextViewText(R.id.countdown, s.countdown)
+        v.setTextViewText(R.id.state, unitState(c, s))
+        v.setTextViewText(R.id.countdown, stack(s.countdown))
         v.setTextColor(R.id.countdown, s.color)
         v.setTextViewText(R.id.until, if (s.until.isEmpty()) "" else cap(c.getString(CoreR.string.until_time, s.until)))
         v.setContentDescription(R.id.root, s.description)
@@ -678,7 +690,7 @@ object Widgets {
         else (left.toMillis().toFloat() / total.toMillis()).coerceIn(0f, 1f)
         val size = minOf(widthDp, heightDp).coerceIn(40, 200)
         v.setImageViewBitmap(R.id.ring, PeriodRingBitmap.render(c, fraction, s.color, size.toFloat()))
-        v.setTextViewText(R.id.countdown, s.countdown)
+        v.setTextViewText(R.id.countdown, stack(s.countdown))
         v.setTextColor(R.id.countdown, s.color)
         v.setInt(R.id.nextDot, "setColorFilter", nextColor(s))
         v.setViewVisibility(R.id.nextDot, if (s.st == null) android.view.View.GONE else android.view.View.VISIBLE)
@@ -690,16 +702,13 @@ object Widgets {
     /** E: "power off at 02:00" in big digits, the state above it and the time left below. */
     private fun unitChange(c: Context, s: Snapshot): RemoteViews {
         val v = RemoteViews(c.packageName, R.layout.widget_unit_change)
-        v.setTextViewText(R.id.state, s.stateWord)
+        v.setTextViewText(R.id.state, unitState(c, s))
         v.setTextColor(R.id.state, s.color)
         v.setTextViewText(R.id.atLabel, if (s.st == null) "" else cap(c.getString(if (s.st.off) R.string.widget_unit_at_on else R.string.widget_unit_at_off)))
         v.setTextColor(R.id.atLabel, nextColor(s))
         v.setTextViewText(R.id.time, nextTime(s))
-        v.setTextViewText(R.id.left, when {
-            s.st == null -> ""
-            s.st.changeIsMinimum -> s.countdown
-            else -> cap(c.getString(R.string.widget_in, s.countdown))
-        })
+        // just the time left: "In 1h 30m" does not fit a one-cell widget, the line above already says what happens at that time
+        v.setTextViewText(R.id.left, if (s.st == null) "" else s.countdown)
         v.setContentDescription(R.id.root, s.description)
         return v
     }

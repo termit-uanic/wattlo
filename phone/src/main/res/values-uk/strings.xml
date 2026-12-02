@@ -118,9 +118,12 @@
     <string name="widget_unit_change_label">Час зміни</string>
     <string name="widget_unit_left_on">світло ще</string>
     <string name="widget_unit_left_off">без світла ще</string>
-    <string name="widget_unit_left_switching">перемикання</string>
+    <string name="widget_unit_left_switching">можливо</string>
     <string name="widget_unit_next_off">вимкнення</string>
     <string name="widget_unit_next_on">увімкнення</string>
-    <string name="widget_unit_at_off">вимкнення о</string>
-    <string name="widget_unit_at_on">увімкнення о</string>
+    <string name="widget_unit_at_off">Вимкнення</string>
+    <string name="widget_unit_at_on">Увімкнення</string>
+    <string name="widget_unit_state_on">Є</string>
+    <string name="widget_unit_state_off">Немає</string>
+    <string name="widget_unit_state_maybe">Можливо</string>
 </resources>

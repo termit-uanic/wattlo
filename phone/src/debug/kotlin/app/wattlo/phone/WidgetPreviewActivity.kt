@@ -41,15 +41,15 @@ class WidgetPreviewActivity : Activity() {
     }
 
     /**
-     * Every widget at the sizes a launcher gives it: `--es sizes xiaomi` is HyperOS on a Xiaomi 14 Ultra (a cell is about
-     * 77 dp high), `--es sizes pixel` the Pixel launcher (a cell is about 105 dp). The `part` extra (0..2) picks a third.
+     * Every widget at the sizes a launcher gives it, measured on the devices: `--es sizes hyperos` (alias `xiaomi`) is HyperOS on
+     * a Xiaomi 14 Ultra at 1080x2400, 420 dpi (a 1x1 widget is only 61 x 79 dp, the gaps between widgets are 36 dp across and
+     * 17 dp down), `--es sizes pixel` the Pixel launcher (82 x 105 dp). The `part` extra (0..3) picks a group: 3 is the 1x1 row.
      */
     private fun sizesPage(kind: String, d: Float) {
-        val cell = if (kind == "xiaomi") 77 else 105
-        val gap = if (kind == "xiaomi") 22 else 12
-        fun h(rows: Int) = rows * cell + (rows - 1) * gap
-        val w4 = if (kind == "xiaomi") 351 else 350
-        val w2 = (w4 - gap) / 2
+        val (tw, th, gx, gy) = if (kind == "xiaomi" || kind == "hyperos") listOf(61, 79, 36, 17) else listOf(82, 105, 7, 12)
+        fun h(rows: Int) = rows * th + (rows - 1) * gy
+        val w4 = 4 * tw + 3 * gx
+        val w2 = 2 * tw + gx
         val all = listOf(
             Triple(SmallWidget::class.java, w2, h(1)), Triple(SmallWidget::class.java, w4, h(1)), Triple(RibbonStripWidget::class.java, w4, h(1)),
             Triple(RadarWidget::class.java, w2, h(2)), Triple(MediumWidget::class.java, w4, h(2)), Triple(BarsWidget::class.java, w4, h(2)),
@@ -61,7 +61,7 @@ class WidgetPreviewActivity : Activity() {
         val now = intent.getIntExtra("at", -1).takeIf { it >= 0 }?.let {
             java.time.ZonedDateTime.now(app.wattlo.Schedule.ZONE).toLocalDate().atStartOfDay(app.wattlo.Schedule.ZONE).plusMinutes(it.toLong())
         } ?: java.time.ZonedDateTime.now(app.wattlo.Schedule.ZONE)
-        if (part == 3) { unitsRow(d, w4, cell, gap, now); return }
+        if (part == 3) { unitsRow(d, tw, th, gx, now); return }
         val cases = when (part) { 0 -> all.subList(0, 6); 1 -> all.subList(6, 8); 2 -> all.subList(8, 10); else -> all }
         val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding((10 * d).toInt(), (20 * d).toInt(), (10 * d).toInt(), (10 * d).toInt()) }
         for ((provider, w, hh) in cases) {
@@ -108,9 +108,8 @@ class WidgetPreviewActivity : Activity() {
         finish()
     }
 
-    /** The four 1x1 widgets side by side, each [cell] dp high and (a quarter of [w4] less the gaps) wide. */
-    private fun unitsRow(d: Float, w4: Int, cell: Int, gap: Int, now: java.time.ZonedDateTime) {
-        val w1 = (w4 - 3 * gap) / 4
+    /** The four 1x1 widgets side by side, [w1] x [cell] dp each, [gap] dp apart. */
+    private fun unitsRow(d: Float, w1: Int, cell: Int, gap: Int, now: java.time.ZonedDateTime) {
         val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         for (provider in listOf(CountdownWidget::class.java, NextWidget::class.java, PeriodWidget::class.java, ChangeTimeWidget::class.java)) {
             val frame = FrameLayout(this)

@@ -56,7 +56,7 @@
             android:autoSizeTextType="uniform"
             android:gravity="center"
             android:includeFontPadding="false"
-            android:maxLines="1"
+            android:maxLines="2"
             android:textColor="#FFFFFFFF"
             android:textStyle="bold" />
 

@@ -40,7 +40,7 @@ object PeriodRingBitmap {
         val size = (sizeDp * d).toInt().coerceIn(120, 720)
         val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
-        val stroke = size * 0.095f
+        val stroke = size * 0.075f
         val box = android.graphics.RectF(stroke / 2, stroke / 2, size - stroke / 2, size - stroke / 2)
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             style = android.graphics.Paint.Style.STROKE

@@ -123,4 +123,7 @@
     <string name="widget_unit_next_on">power on</string>
     <string name="widget_unit_at_off">power off at</string>
     <string name="widget_unit_at_on">power on at</string>
+    <string name="widget_unit_state_on">Power</string>
+    <string name="widget_unit_state_off">No power</string>
+    <string name="widget_unit_state_maybe">Switching</string>
 </resources>

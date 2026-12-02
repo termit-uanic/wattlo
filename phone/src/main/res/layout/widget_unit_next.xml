@@ -37,9 +37,9 @@
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:orientation="vertical"
-                android:paddingStart="8dp"
+                android:paddingStart="6dp"
                 android:paddingTop="5dp"
-                android:paddingEnd="8dp"
+                android:paddingEnd="6dp"
                 android:paddingBottom="1dp">
 
             <TextView
@@ -62,7 +62,7 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:autoSizeMaxTextSize="24sp"
-            android:autoSizeMinTextSize="10sp"
+            android:autoSizeMinTextSize="8sp"
             android:autoSizeStepGranularity="0.5sp"
             android:autoSizeTextType="uniform"
             android:gravity="center"
@@ -79,9 +79,9 @@
             android:layout_weight="1"
             android:gravity="center"
             android:orientation="vertical"
-            android:paddingStart="8dp"
+            android:paddingStart="6dp"
             android:paddingTop="1dp"
-            android:paddingEnd="8dp"
+            android:paddingEnd="6dp"
             android:paddingBottom="5dp">
 
             <TextView

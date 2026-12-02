@@ -118,9 +118,12 @@
     <string name="widget_unit_change_label">Время смены</string>
     <string name="widget_unit_left_on">свет ещё</string>
     <string name="widget_unit_left_off">без света ещё</string>
-    <string name="widget_unit_left_switching">переключение</string>
+    <string name="widget_unit_left_switching">возможно</string>
     <string name="widget_unit_next_off">отключение</string>
     <string name="widget_unit_next_on">включение</string>
-    <string name="widget_unit_at_off">отключение в</string>
-    <string name="widget_unit_at_on">включение в</string>
+    <string name="widget_unit_at_off">Отключение</string>
+    <string name="widget_unit_at_on">Включение</string>
+    <string name="widget_unit_state_on">Есть</string>
+    <string name="widget_unit_state_off">Нет</string>
+    <string name="widget_unit_state_maybe">Возможно</string>
 </resources>
