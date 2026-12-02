@@ -126,4 +126,5 @@
     <string name="widget_unit_state_on">Є</string>
     <string name="widget_unit_state_off">Немає</string>
     <string name="widget_unit_state_maybe">Можливо</string>
+    <string name="widget_unit_state_nodata">Без даних</string>
 </resources>

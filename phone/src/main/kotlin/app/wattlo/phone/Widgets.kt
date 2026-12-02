@@ -619,8 +619,8 @@ object Widgets {
     /** What comes after the current phase has the opposite colour: green after an outage, red after power. */
     private fun nextColor(s: Snapshot) = if (s.st?.off == true) Palette.GREEN else Palette.RED
 
-    /** The time of the next change, or "…" while the data ends before it. */
-    private fun nextTime(s: Snapshot) = s.until.ifEmpty { if (s.st == null) "" else "…" }
+    /** The time of the next change, or "—:—" while the data ends before it. */
+    private fun nextTime(s: Snapshot) = s.until.ifEmpty { if (s.st == null) "" else "—:—" }
 
     /** Every line of the 1x1 widgets starts with a capital letter, like the state word does. */
     private fun cap(t: String) = t.replaceFirstChar { it.uppercase() }
@@ -630,12 +630,17 @@ object Widgets {
      * is "Немає", not "Світла немає". "No data" keeps its words.
      */
     private fun unitState(c: Context, s: Snapshot): String {
-        val st = s.st ?: return s.stateWord
+        val st = s.st ?: return c.getString(R.string.widget_unit_state_nodata)
         return c.getString(when { s.switching -> R.string.widget_unit_state_maybe; st.off -> R.string.widget_unit_state_off; else -> R.string.widget_unit_state_on })
     }
 
     /** "1h 30m" in two lines ("1h" over "30m") when it is too long for the width of a one-cell widget; short ones stay as they are. */
-    private fun stack(t: String): String = if (t.length > 6 && ' ' in t) t.replaceFirst(" ", "\n") else t
+    private fun stack(t: String): String {
+        if (t.length <= 6 || ' ' !in t) return t
+        // "≥ 5h 35m" (the data ends before the change) is split as "≥ 5h" over "35m", not "≥" over "5h 35m"
+        val first = if (t.startsWith("≥ ") && t.count { it == ' ' } >= 2) t.indexOf(' ', 2) else t.indexOf(' ')
+        return t.substring(0, first) + "\n" + t.substring(first + 1)
+    }
 
     /** "power for", "no power for", "switching for": what the time left refers to. */
     private fun leftWord(c: Context, s: Snapshot): String {
@@ -657,7 +662,7 @@ object Widgets {
     private fun unitCountdown(c: Context, s: Snapshot): RemoteViews {
         val v = RemoteViews(c.packageName, R.layout.widget_unit_countdown)
         v.setTextViewText(R.id.state, unitState(c, s))
-        v.setTextViewText(R.id.countdown, stack(s.countdown))
+        v.setTextViewText(R.id.countdown, if (s.st == null) "—" else stack(s.countdown))
         v.setTextColor(R.id.countdown, s.color)
         v.setTextViewText(R.id.until, if (s.until.isEmpty()) "" else cap(c.getString(CoreR.string.until_time, s.until)))
         v.setContentDescription(R.id.root, s.description)
@@ -690,7 +695,7 @@ object Widgets {
         else (left.toMillis().toFloat() / total.toMillis()).coerceIn(0f, 1f)
         val size = minOf(widthDp, heightDp).coerceIn(40, 200)
         v.setImageViewBitmap(R.id.ring, PeriodRingBitmap.render(c, fraction, s.color, size.toFloat()))
-        v.setTextViewText(R.id.countdown, stack(s.countdown))
+        v.setTextViewText(R.id.countdown, if (s.st == null) "—" else stack(s.countdown))
         v.setTextColor(R.id.countdown, s.color)
         v.setInt(R.id.nextDot, "setColorFilter", nextColor(s))
         v.setViewVisibility(R.id.nextDot, if (s.st == null) android.view.View.GONE else android.view.View.VISIBLE)
