@@ -127,4 +127,5 @@
     <string name="widget_unit_state_off">No power</string>
     <string name="widget_unit_state_maybe">Switching</string>
     <string name="widget_unit_state_nodata">No data</string>
+    <string name="widget_no_more_changes_short">No more changes</string>
 </resources>

@@ -308,6 +308,9 @@ object Widgets {
         /** The phase that follows is without power: the current one has power. */
         val thenIsOff: Boolean = st?.off == false
 
+        /** Nothing more changes today: the next change is after midnight, or it is not known (the same case as the last line of [next]). */
+        val noMoreToday: Boolean = st != null && (st.changeIsMinimum || st.changeAt.isAfter(midnight))
+
         /** What comes next today, or that nothing more changes today. */
         val next: String = st?.let {
             val changesToday = !it.changeIsMinimum && it.changeAt.isBefore(midnight)
@@ -374,7 +377,12 @@ object Widgets {
         // two cells are about 160 dp wide: "Then no power 21:30 – 24:00" does not fit and was cut off, so the narrow widget says
         // how long the next phase lasts ("then 2h 30m") in the colour of that phase; the time of the change is in the range above
         val narrow = widthDp < 200
-        if (narrow && s.thenShort.isNotEmpty()) {
+        if (narrow && s.noMoreToday) {
+            // the long line says "No more changes today"; "then 1h" would be the phase after tomorrow's change, with no day, and contradict it
+            v.setTextViewText(R.id.line2, c.getString(R.string.widget_no_more_changes_short))
+            v.setTextColor(R.id.line2, Palette.LABEL)
+            v.setTextViewTextSize(R.id.line2, android.util.TypedValue.COMPLEX_UNIT_SP, 11f)
+        } else if (narrow && s.thenShort.isNotEmpty()) {
             v.setTextViewText(R.id.line2, cap(s.thenShort))
             v.setTextColor(R.id.line2, if (s.thenIsOff) Palette.RED else Palette.GREEN)
         } else {
