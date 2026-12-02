@@ -55,9 +55,16 @@ esac
 
 echo
 echo "Signed with:"
+# an APK has no JAR signature (only the APK signature scheme v2), so keytool cannot read it: apksigner of the newest build-tools can
+APKSIGNER="$(ls "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1 || true)"
 for f in "${FILES[@]}"; do
     echo "  $f"
-    keytool -printcert -jarfile "$f" 2>/dev/null | grep -E "SHA256|Owner" | sed 's/^/    /'
+    if [ -n "$APKSIGNER" ]; then
+        # "|| true": a missing line must not stop the script after the build
+        "$APKSIGNER" verify --print-certs "$f" 2>/dev/null | grep -E "certificate (DN|SHA-256)" | sed 's/^/    /' || true
+    else
+        echo "    (no apksigner found: check with  apksigner verify --print-certs $f)"
+    fi
 done
 echo
 echo "Install:  adb install -r <file>   (a different signature: adb uninstall app.wattlo first)"
