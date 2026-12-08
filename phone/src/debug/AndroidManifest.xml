@@ -5,5 +5,9 @@
         <activity
             android:name="app.wattlo.phone.WidgetPreviewActivity"
             android:exported="true" />
+        <!-- debug builds only: posts a schedule-change notification for looking at its words -->
+        <activity
+            android:name="app.wattlo.phone.NotifyPreviewActivity"
+            android:exported="true" />
     </application>
 </manifest>

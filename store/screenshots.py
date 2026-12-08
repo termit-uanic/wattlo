@@ -18,6 +18,7 @@ import argparse
 import datetime as dt
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -28,7 +29,38 @@ from zoneinfo import ZoneInfo
 ROOT = os.path.dirname(os.path.abspath(__file__))
 ADB = os.path.expanduser('~/Android/Sdk/platform-tools/adb')
 PKG = 'app.wattlo'
-PHONE, WATCH = 'emulator-5554', 'emulator-5556'
+PHONE, WATCH = 'emulator-5554', 'emulator-5556'   # --phone / --watch set other ones (see store/screenshots_all.py)
+SCENES = None   # --scenes: only these pictures (None: all)
+
+PHONE_SCENES = ['01-now-ribbon', '02-now-rings', '03-queues', '04-widgets', '05-widgets-large', '06-settings', '07-settings-more']
+WATCH_SCENES = ['01-tile-radar', '02-tile-ring', '03-tile-arc', '04-tile-line', '05-tile-two-rings', '06-app-top', '07-app-ribbon', '08-app-ring']
+
+
+RIBBON_TOP, RING_TOP = 44, 185
+
+
+def scroll_chart_to(dev, target, tries=5):
+    """Scroll the watch app so that the top of its chart view (the first plain android.view.View) is at y = target.
+
+    A fixed swipe length gave different pictures in different languages (the texts above the chart wrap differently,
+    and a slow swipe does not move the content by exactly its length), so the position is read from the UI and corrected."""
+    for _ in range(tries):
+        sh(dev, 'uiautomator dump /sdcard/u.xml')
+        xml = sh(dev, 'cat /sdcard/u.xml')
+        m = re.search(r'class="android.view.View"[^>]*bounds="\[\d+,(-?\d+)\]', xml)
+        if not m:
+            return
+        delta = int(m.group(1)) - target
+        if abs(delta) <= 6:
+            return
+        delta = max(-300, min(300, delta))
+        sh(dev, f'input swipe 240 {240 + delta // 2} 240 {240 - delta // 2} 400')
+        pause(2)
+
+
+def want(*names):
+    """Is one of these pictures asked for (--scenes)?"""
+    return SCENES is None or any(n in SCENES for n in names)
 
 # The phone emulator is also the "tablet": the screen size and density are overridden. Google Play wants 16:9 or 9:16 (each side
 # 320-3840 px for phones and 7" tablets, 1080-7680 px for 10" tablets).
@@ -151,8 +183,12 @@ def real_clock(dev):
 def load(dev, kind, scenario, lang, overrides=None):
     """The fixture into the app on [dev]; the app is stopped, the clock is the fixed one."""
     sh(dev, f'am force-stop {PKG}')
+    # the fixed clock first: a tile that is drawn before it is set sees fixture data that is a day old and caches the amber
+    # "data from 07.12 18:22" warning
+    set_clock(dev, clock_ms())
     sh(dev, f"cmd locale set-app-locales {PKG} --locales {lang}")
-    sh(dev, f"run-as {PKG} sh -c 'rm -f shared_prefs/sched*.xml shared_prefs/schedule_sync.xml'")
+    # the folder is not there on an emulator where the app has not been started yet (a clean read-only one)
+    sh(dev, f"run-as {PKG} sh -c 'mkdir -p shared_prefs; rm -f shared_prefs/sched*.xml shared_prefs/schedule_sync.xml'")
     put_prefs(dev, 'sched', schedule_xml(f"{FIX['mainQueue']['region']}:{FIX['mainQueue']['queue']}", scenario))
     if kind == 'phone':
         for q in FIX['extraQueues']:
@@ -175,7 +211,7 @@ def shoot(dev, path):
         data = again
     with open(path, 'wb') as f:
         f.write(data)
-    print('  ', os.path.relpath(path, ROOT))
+    print('  ', os.path.relpath(path, ROOT), flush=True)
 
 
 # ------------------------------------------------------------------ the phone
@@ -217,48 +253,36 @@ def ui_tap_text(dev, text, retries=3):
     raise RuntimeError(f'no "{text}" on the screen of {dev}')
 
 
-def watch_online():
-    return WATCH in adb(PHONE, 'devices').split() or WATCH in subprocess.run([ADB, 'devices'], capture_output=True, text=True).stdout
-
-
-def phone_scenes(scenario, lang, out, profile='phone'):
+def phone_scenes(scenario, lang, out, profile='phone', with_watch=False):
     d = os.path.join(out, profile)
     w, h, dpi = PROFILES[profile]
     dens = dpi / 160
     # the pill with the three tabs is centred at the bottom; the offsets are measured in dp
     nav_y = int(h - 64 * dens)
     NAV = {'now': (int(w / 2 - 53 * dens), nav_y), 'queues': (int(w / 2 + 20 * dens), nav_y), 'settings': (int(w / 2 + 74 * dens), nav_y)}
-    with_watch = watch_online()
 
-    def start(overrides=None, activity='.phone.MainActivity', extra=''):
-        # the watch first: the two apps synchronise settings, and the watch must hold the same names
+    def scene(name, overrides=None, activity='.phone.MainActivity', extra='', tab=None, scroll=False):
+        if not want(name):
+            return
+        # with a paired watch: it first, the two apps synchronise settings and the watch must hold the same names
         if with_watch:
             load(WATCH, 'wear', scenario, lang)
         load(PHONE, 'phone', scenario, lang, overrides)
         sh(PHONE, f'am start -n {PKG}/app.wattlo{activity} {extra}')
         pause(4)
+        if tab:
+            sh(PHONE, 'input tap %d %d' % NAV[tab]); pause(2)
+        if scroll:
+            sh(PHONE, f'input swipe {w // 2} {int(h * 0.79)} {w // 2} {int(h * 0.23)} 400'); pause(1)
+        shoot(PHONE, os.path.join(d, name + '.png'))
 
-    # 01: the main screen with the ribbon (the day and a tail for tomorrow)
-    start({'appView': 'RIBBON'})
-    shoot(PHONE, os.path.join(d, '01-now-ribbon.png'))
-    # 02: the same with the day rings
-    start({'appView': 'RING', 'appRings': 2})
-    shoot(PHONE, os.path.join(d, '02-now-rings.png'))
-    # 03: the queues
-    start({'appView': 'RIBBON'})
-    sh(PHONE, 'input tap %d %d' % NAV['queues']); pause(2)
-    shoot(PHONE, os.path.join(d, '03-queues.png'))
-    # 04, 05: the widgets, as on a home screen
-    start(None, '.phone.WidgetPreviewActivity', '--es page store1')
-    shoot(PHONE, os.path.join(d, '04-widgets.png'))
-    start(None, '.phone.WidgetPreviewActivity', '--es page store2')
-    shoot(PHONE, os.path.join(d, '05-widgets-large.png'))
-    # 06, 07: the settings (the top and further down)
-    start({'appView': 'RIBBON'})
-    sh(PHONE, 'input tap %d %d' % NAV['settings']); pause(2)
-    shoot(PHONE, os.path.join(d, '06-settings.png'))
-    sh(PHONE, f'input swipe {w // 2} {int(h * 0.79)} {w // 2} {int(h * 0.23)} 400'); pause(1)
-    shoot(PHONE, os.path.join(d, '07-settings-more.png'))
+    scene('01-now-ribbon', {'appView': 'RIBBON'})                       # the day and a tail for tomorrow as a ribbon
+    scene('02-now-rings', {'appView': 'RING', 'appRings': 2})           # the same with the day rings
+    scene('03-queues', {'appView': 'RIBBON'}, tab='queues')
+    scene('04-widgets', None, '.phone.WidgetPreviewActivity', '--es page store1')   # the widgets, as on a home screen
+    scene('05-widgets-large', None, '.phone.WidgetPreviewActivity', '--es page store2')
+    scene('06-settings', {'appView': 'RIBBON'}, tab='settings')
+    scene('07-settings-more', {'appView': 'RIBBON'}, tab='settings', scroll=True)   # the settings further down
 
 
 # ------------------------------------------------------------------ the watch
@@ -268,63 +292,115 @@ def watch_home():
     pause(1.5)
 
 
+def add_tiles():
+    """The four tiles into the carousel of a clean watch, in the order that watch_scenes swipes through: radar, ring, arc, line.
+    (A debug broadcast of the Wear OS system UI; on an emulator that has them already they would be there twice.)"""
+    for name in ('WattloRadarTileService', 'WattloTileService', 'WattloArcTileService', 'WattloLineTileService'):
+        sh(WATCH, f'am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation add-tile --ecn component {PKG}/{PKG}.{name}')
+        pause(2)
+
+
 def watch_scenes(scenario, lang, out):
     d = os.path.join(out, 'wear')
-    # the tiles, in the order of the carousel on the emulator: radar, ring, arc, line
-    load(WATCH, 'wear', scenario, lang)
-    pause(4)
-    set_clock(WATCH)   # a second time: the tiles that were asked for an update too early rebuild themselves now
-    pause(4)
-    watch_home()
-    for n, name in enumerate(['01-tile-radar', '02-tile-ring', '03-tile-arc', '04-tile-line'], 1):
-        sh(WATCH, 'input swipe 430 240 50 240 150')
-        pause(4)  # the swipe has to settle, or the neighbour tile shows through
-        shoot(WATCH, os.path.join(d, name + '.png'))
-    # the ring tile with two rings of 12 hours
-    load(WATCH, 'wear', scenario, lang, {'tileRings': 2})
-    pause(2)
-    watch_home()
-    for _ in range(2):
-        sh(WATCH, 'input swipe 430 240 50 240 150')
-        pause(3)
-    shoot(WATCH, os.path.join(d, '05-tile-two-rings.png'))
+    tiles = ['01-tile-radar', '02-tile-ring', '03-tile-arc', '04-tile-line']
+    if want(*tiles):
+        # the tile host keeps what it has drawn (the word "tomorrow" on the arc tile stays in the language of the first
+        # render), so it is restarted for every language
+        for host in ('com.google.android.clockwork.sysui', 'com.google.android.wearable.protolayout.renderer'):
+            sh(WATCH, f'am force-stop {host}')
+        pause(8)
+        # the tiles, in the order of the carousel on the emulator: radar, ring, arc, line
+        load(WATCH, 'wear', scenario, lang)
+        pause(4)
+        set_clock(WATCH)   # a second time: the tiles that were asked for an update too early rebuild themselves now
+        pause(4)
+        watch_home()
+        for name in tiles:
+            sh(WATCH, 'input swipe 430 240 50 240 150')
+            pause(4)  # the swipe has to settle, or the neighbour tile shows through
+            if want(name):
+                shoot(WATCH, os.path.join(d, name + '.png'))
+    if want('05-tile-two-rings'):
+        # the ring tile with two rings of 12 hours
+        load(WATCH, 'wear', scenario, lang, {'tileRings': 2})
+        pause(2)
+        watch_home()
+        for _ in range(2):
+            sh(WATCH, 'input swipe 430 240 50 240 150')
+            pause(3)
+        shoot(WATCH, os.path.join(d, '05-tile-two-rings.png'))
     # the app: the top of the screen, then scrolled to the ribbon (the straight line view) or to the ring
-    for name, view, scroll in (('06-app-top', 'LINE', None), ('07-app-ribbon', 'LINE', 180), ('08-app-ring', 'RING', 300)):
+    # (name, view, where the top of the chart view should be on the screen, px; None: not scrolled)
+    for name, view, top in (('06-app-top', 'LINE', None), ('07-app-ribbon', 'LINE', RIBBON_TOP), ('08-app-ring', 'RING', RING_TOP)):
+        if not want(name):
+            continue
         load(WATCH, 'wear', scenario, lang, {'appView': view})
         sh(WATCH, f'am start -n {PKG}/.MainActivity')
         pause(4)
-        if scroll:
-            sh(WATCH, f'input swipe 240 400 240 {400 - scroll} 300')
-            pause(2)
+        if top is not None:
+            scroll_chart_to(WATCH, top)
         shoot(WATCH, os.path.join(d, name + '.png'))
 
 
 # ------------------------------------------------------------------ main
 
+def reset_data_layer(devices):
+    """Forget the schedules that the emulators have given each other (Wear Data Layer, kept by Google Play services).
+
+    The watch takes the phone's item when it is not older than its own data. After the emulators have run on the real time
+    they hold a real schedule that is newer than the fixture (the clock of the fixture is in the past), so on the next
+    start the watch drops the fixture for it: today's chart disappears and only the real day is left. Clearing the
+    storage of the services on the emulators of this run removes those items (and the pairing of the emulators, which the
+    pictures do not need). Emulators that were just started read-only are clean and are not touched."""
+    for dev in devices:
+        sh(dev, 'pm clear com.google.android.gms')
+    if devices:
+        pause(25)
+
+
 def main():
-    ap = argparse.ArgumentParser()
+    global PHONE, WATCH, SCENES
+    ap = argparse.ArgumentParser(description='Store pictures from the fixture; for all languages at once see screenshots_all.py')
     ap.add_argument('--lang', default='uk,ru,en')
     ap.add_argument('--scenario', default='known,unknown')
     ap.add_argument('--only', choices=['phone', 'wear'])
     ap.add_argument('--device', default='phone,tablet7,tablet10', help='phone-emulator profiles; tablets only in the known scenario')
+    ap.add_argument('--phone', default=PHONE, help='adb serial of the phone emulator')
+    ap.add_argument('--watch', default=WATCH, help='adb serial of the watch emulator')
+    ap.add_argument('--scenes', help='only these pictures, e.g. 01-now-ribbon,07-app-ribbon (names without .png)')
+    ap.add_argument('--no-reset', action='store_true', help='do not clear the Data Layer (emulators that are known to be clean)')
+    ap.add_argument('--add-tiles', action='store_true', help='put the four tiles into the carousel of a clean watch emulator')
+    ap.add_argument('--with-watch', action='store_true', help='load the watch before every phone picture (emulators that are paired)')
     a = ap.parse_args()
+    PHONE, WATCH = a.phone, a.watch
+    if a.scenes:
+        SCENES = set(a.scenes.split(','))
+        unknown = SCENES - set(PHONE_SCENES) - set(WATCH_SCENES)
+        if unknown:
+            ap.error('unknown scenes: ' + ', '.join(sorted(unknown)))
+    do_phone = a.only != 'wear' and want(*PHONE_SCENES)
+    do_watch = a.only != 'phone' and want(*WATCH_SCENES)
     try:
+        if not a.no_reset:
+            reset_data_layer(([PHONE] if do_phone else []) + ([WATCH] if do_watch else []))
+        if a.add_tiles and do_watch and want('01-tile-radar', '02-tile-ring', '03-tile-arc', '04-tile-line', '05-tile-two-rings'):
+            add_tiles()
         for lang in a.lang.split(','):
             for scenario in a.scenario.split(','):
-                print(f'== {lang} / {scenario}')
+                print(f'== {lang} / {scenario}', flush=True)
                 out = os.path.join(ROOT, 'screenshots', lang, scenario)
-                if a.only != 'wear':
+                if do_phone:
                     for profile in a.device.split(','):
                         if profile != 'phone' and scenario != 'known':
                             continue
                         phone_prepare(profile)
-                        phone_scenes(scenario, lang, out, profile)
-                if a.only != 'phone':
+                        phone_scenes(scenario, lang, out, profile, a.with_watch)
+                if do_watch:
                     watch_scenes(scenario, lang, out)
     finally:
-        if a.only != 'wear':
+        if do_phone:
             phone_restore()
-        if a.only != 'phone':
+        if do_watch:
             sh(WATCH, 'svc wifi enable; svc data enable')
             real_clock(WATCH)
             sh(WATCH, f'cmd locale set-app-locales {PKG} --locales ""')

@@ -350,20 +350,23 @@ class MainActivity : Activity() {
         })
 
         if (flags == null) return
-        val ranges = Schedule.offRanges(flags)
+        val ranges = Schedule.periods(flags)
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(ui.dp(16f).toInt(), ui.dp(8f).toInt(), ui.dp(16f).toInt(), ui.dp(8f).toInt())
             background = GradientDrawable().apply { cornerRadius = ui.dp(22f); setColor(Palette.CARD) }
         }
         lists.addView(card, ui.lp(8f))
-        if (ranges.isEmpty()) card.addView(ui.label(15f, Palette.GREEN).apply {
+        if (ranges.none { it.off }) card.addView(ui.label(15f, Palette.GREEN).apply {
             text = getString(CoreR.string.power_all_day)
             setPadding(0, ui.dp(6f).toInt(), 0, ui.dp(6f).toInt())
         })
-        for ((a, b) in ranges) {
+        for ((a, b, off) in ranges) {
+            if (!off && ranges.size == 1) continue
             val past = curSlot >= 0 && b <= curSlot
             val active = curSlot in a until b
+            val hot = if (off) Palette.RED else Palette.GREEN
+            val dim = if (off) Palette.RED_DIM else Palette.GREEN_DIM
             card.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -371,15 +374,18 @@ class MainActivity : Activity() {
                 addView(View(context).apply {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setColor(if (past) Palette.RED_DIM else Palette.RED)
+                        setColor(if (past) dim else hot)
                     }
                 }, LinearLayout.LayoutParams(ui.dp(9f).toInt(), ui.dp(9f).toInt()).apply { rightMargin = ui.dp(10f).toInt() })
                 addView(ui.label(16f, if (past) Palette.LABEL else Palette.GREY, bold = active).apply {
                     text = getString(CoreR.string.time_range, Schedule.slotTime(a), Schedule.slotTime(b))
-                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(ui.label(14f, if (active) Palette.RED else Palette.LABEL).apply {
-                    text = if (active) getString(CoreR.string.now)
-                    else Fmt.duration(this@MainActivity, Duration.ofMinutes((b - a) * 30L))
+                })
+                // the present period is marked right after its time, as on the watch
+                if (active) addView(ui.label(14f, hot, bold = true).apply { text = "\u25B6" },
+                    LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { leftMargin = ui.dp(8f).toInt() })
+                addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+                addView(ui.label(14f, if (past) hot and 0xB0FFFFFF.toInt() else hot).apply {
+                    text = Fmt.duration(this@MainActivity, Duration.ofMinutes((b - a) * 30L))
                 })
             })
         }
@@ -469,11 +475,12 @@ class MainActivity : Activity() {
         fun dot(color: Int) = View(this).apply {
             background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
         }
-        fun row(color: Int, time: String, tag: String?, right: String, timeColor: Int, bold: Boolean, rightColor: Int) = LinearLayout(this).apply {
+        fun row(color: Int, time: String, tag: String?, right: String, timeColor: Int, bold: Boolean, rightColor: Int, mark: Int? = null) = LinearLayout(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             setPadding(0, ui.dp(5f).toInt(), 0, ui.dp(5f).toInt())
             addView(dot(color), LinearLayout.LayoutParams(ui.dp(8f).toInt(), ui.dp(8f).toInt()).apply { rightMargin = ui.dp(8f).toInt() })
             addView(ui.label(13f, timeColor, bold = bold).apply { text = time; maxLines = 1 })
+            mark?.let { addView(ui.label(11f, it, bold = true).apply { text = "\u25B6"; setPadding(ui.dp(6f).toInt(), 0, 0, 0) }) }
             tag?.let { addView(ui.label(10f, Palette.TOMORROW_LIGHT, bold = true).apply { text = it; setPadding(ui.dp(5f).toInt(), 0, ui.dp(5f).toInt(), 0) }) }
             addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
             addView(ui.label(11f, rightColor).apply { text = right; maxLines = 1 })
@@ -494,10 +501,10 @@ class MainActivity : Activity() {
             val active = cur >= p.from && cur < p.to
             val color = if (p.off) Palette.RED else Palette.GREEN
             val dotColor = if (isPast) (if (p.off) 0xFF3B1A1C.toInt() else 0xFF16301F.toInt()) else color
-            val right = if (active) getString(CoreR.string.now) else if (isPast) "✓" else Fmt.duration(this, Duration.ofMinutes(p.minutes.toLong()))
+            val right = if (active) Fmt.duration(this, Duration.ofMinutes(p.minutes.toLong())) else if (isPast) "✓" else Fmt.duration(this, Duration.ofMinutes(p.minutes.toLong()))
             left.addView(row(dotColor, Ribbon.clock(p.from) + "–" + Ribbon.clock(p.to), null, right,
                 if (isPast) past else if (active) Palette.WHITE else Palette.GREY, active,
-                if (isPast) past else if (active || p.off) Palette.RED.takeIf { p.off } ?: color else Palette.LABEL))
+                if (isPast) past else color, if (active) color else null))
         }
         val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         right.addView(ui.label(11f, Palette.TOMORROW_LIGHT, bold = true).apply { text = getString(CoreR.string.ribbon_next).uppercase(); setPadding(0, 0, 0, ui.dp(4f).toInt()) })

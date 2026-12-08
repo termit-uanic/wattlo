@@ -492,8 +492,8 @@ object Widgets {
             val active = cur in a until b
             v.addView(list, row(
                 c, if (past) Palette.RED_DIM else Palette.RED,
-                c.getString(CoreR.string.time_range, Schedule.slotTime(a), Schedule.slotTime(b)),
-                if (active) c.getString(CoreR.string.now) else Fmt.duration(c, Duration.ofMinutes((b - a) * 30L)),
+                c.getString(CoreR.string.time_range, Schedule.slotTime(a), Schedule.slotTime(b)) + if (active) " \u25B6" else "",
+                Fmt.duration(c, Duration.ofMinutes((b - a) * 30L)),
                 active, past
             ))
         }
@@ -727,13 +727,13 @@ object Widgets {
     }
 
     /** One line of a list: a dot, the time (with an optional tag after it) and what is said on the right. */
-    private fun listRow(c: Context, dot: Int, time: String, tag: String?, right: String, timeColor: Int, rightColor: Int): RemoteViews {
+    private fun listRow(c: Context, dot: Int, time: String, tag: String?, right: String, timeColor: Int, rightColor: Int, tagColor: Int = Palette.TOMORROW_LIGHT): RemoteViews {
         val r = RemoteViews(c.packageName, R.layout.widget_event_row)
         r.setInt(R.id.dot, "setColorFilter", dot)
         r.setTextViewText(R.id.time, time)
         r.setTextColor(R.id.time, timeColor)
         r.setTextViewText(R.id.what, tag.orEmpty())
-        r.setTextColor(R.id.what, Palette.TOMORROW_LIGHT)
+        r.setTextColor(R.id.what, tagColor)
         r.setTextViewText(R.id.left, right)
         r.setTextColor(R.id.left, rightColor)
         return r
@@ -762,9 +762,10 @@ object Widgets {
             val active = cur >= p.from && cur < p.to
             val col = if (p.off) Palette.RED else Palette.GREEN
             val dot = if (past) (if (p.off) 0xFF3B1A1C.toInt() else 0xFF16301F.toInt()) else col
-            val right = if (active) c.getString(CoreR.string.now) else if (past) "✓" else Fmt.duration(c, Duration.ofMinutes(p.minutes.toLong()))
-            v.addView(R.id.listPeriods, listRow(c, dot, Ribbon.clock(p.from) + "–" + Ribbon.clock(p.to), null, right,
-                if (past) dim else if (active) Palette.WHITE else Palette.GREY, if (past) dim else if (active || p.off) col else Palette.LABEL))
+            val right = if (active) Fmt.duration(c, Duration.ofMinutes(p.minutes.toLong())) else if (past) "✓" else Fmt.duration(c, Duration.ofMinutes(p.minutes.toLong()))
+            v.addView(R.id.listPeriods, listRow(c, dot, Ribbon.clock(p.from) + "–" + Ribbon.clock(p.to), if (active) "\u25B6" else null, right,
+                if (past) dim else if (active) Palette.WHITE else Palette.GREY, if (past) dim else col,
+                tagColor = col))
         }
         v.removeAllViews(R.id.listNext)
         val changes = Schedule.changes(s.days, s.now, rows)
@@ -813,8 +814,8 @@ object Widgets {
             val active = cur in a until b
             v.addView(list, row(
                 c, if (past) Palette.RED_DIM else Palette.RED,
-                c.getString(CoreR.string.time_range, Schedule.slotTime(a), Schedule.slotTime(b)),
-                if (active) c.getString(CoreR.string.now) else Fmt.duration(c, Duration.ofMinutes((b - a) * 30L)),
+                c.getString(CoreR.string.time_range, Schedule.slotTime(a), Schedule.slotTime(b)) + if (active) " \u25B6" else "",
+                Fmt.duration(c, Duration.ofMinutes((b - a) * 30L)),
                 active, past
             ))
         }
@@ -826,7 +827,8 @@ object Widgets {
         r.setTextViewText(R.id.range, range)
         r.setTextColor(R.id.range, if (active) Palette.WHITE else if (past) Palette.LABEL else Palette.GREY)
         r.setTextViewText(R.id.duration, duration)
-        r.setTextColor(R.id.duration, if (active) Palette.RED else Palette.LABEL)
+        // these lists hold outages only, so the duration (or the present mark) is red; dimmer when it is over
+        r.setTextColor(R.id.duration, if (past) 0xB0FFFFFF.toInt() and Palette.RED else Palette.RED)
         return r
     }
 

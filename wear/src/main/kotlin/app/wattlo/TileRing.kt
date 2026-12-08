@@ -534,7 +534,7 @@ object TileRing {
             out += label(k.toFloat(), "%02d".format(hour), 9f, if (hour == 0) Palette.TOMORROW_LIGHT else Palette.LABEL, hour == 0, 3f)
         }
         if (w.midnight in 0 until n && n - w.midnight >= 6) {
-            out += label((w.midnight + n) / 2f, tomorrowLabel.lowercase(), 9f, Palette.TOMORROW_LIGHT, true, 32f)
+            out += label((w.midnight + n) / 2f, tomorrowLabel.lowercase(), if (tomorrowLabel.length > 7) 7.5f else 9f, Palette.TOMORROW_LIGHT, true, 32f)
         }
 
         // now: a white line, taller than the dashes

@@ -190,23 +190,49 @@ object Notify {
         val now = ZonedDateTime.now(Schedule.ZONE)
         val r = ScheduleChanges.detect(old, fresh, now.toLocalDate(), Schedule.slotOf(now), Settings.maybeIsOff(c))
         if (wantToday) r.today?.let {
-            showChange(c, ID_TODAY, c.getString(R.string.notify_today_title), todayText(c, it))
+            showChange(c, ID_TODAY, todayTitle(c, it), todayText(c, it))
         }
         if (wantTomorrow) r.tomorrow?.let {
-            showChange(c, ID_TOMORROW, c.getString(R.string.notify_tomorrow_title), tomorrowText(c, it))
+            showChange(c, ID_TOMORROW, tomorrowTitle(c, it), tomorrowText(c, it))
         }
     }
 
-    private fun ranges(list: List<Pair<Int, Int>>): String =
-        list.take(MAX_RANGES).joinToString(", ") {
-            "${Schedule.slotTime(it.first)}–${Schedule.slotTime(it.second)}"
-        } + if (list.size > MAX_RANGES) "…" else ""
+    private fun range(r: Pair<Int, Int>): String = "${Schedule.slotTime(r.first)}–${Schedule.slotTime(r.second)}"
 
-    /** "Added: 14:00–16:00" / "Removed: 20:00–22:00", what changed in the rest of the day. */
-    private fun todayText(c: Context, d: ScheduleChanges.Diff): String = listOfNotNull(
-        d.added.takeIf { it.isNotEmpty() }?.let { c.getString(R.string.notify_added, ranges(it)) },
-        d.removed.takeIf { it.isNotEmpty() }?.let { c.getString(R.string.notify_removed, ranges(it)) },
-    ).joinToString("\n")
+    private fun ranges(list: List<Pair<Int, Int>>): String =
+        list.take(MAX_RANGES).joinToString(", ") { range(it) } + if (list.size > MAX_RANGES) "…" else ""
+
+    private fun minutes(slots: Int) = java.time.Duration.ofMinutes(slots * 30L)
+
+    /** "More outages today (+2h)", "Fewer outages today (−2h)" or "Outages moved today": the direction first. */
+    private fun todayTitle(c: Context, d: ScheduleChanges.Diff): String {
+        val total = Fmt.duration(c, minutes(kotlin.math.abs(ScheduleChanges.netSlots(d))))
+        return when (ScheduleChanges.kindOf(d)) {
+            ScheduleChanges.Kind.MORE -> c.getString(R.string.notify_today_more, total)
+            ScheduleChanges.Kind.LESS -> c.getString(R.string.notify_today_less, total)
+            ScheduleChanges.Kind.MOVED -> c.getString(R.string.notify_today_moved)
+        }
+    }
+
+    /**
+     * One line per change, in words and with the colour of the result: "🔴 New outage: 14:00–16:00 (2h)",
+     * "🟢 Outage cancelled: 20:00–22:00". An outage that only moved is one line, "from → to".
+     */
+    private fun todayText(c: Context, d: ScheduleChanges.Diff): String {
+        if (d.added.size == 1 && d.removed.size == 1 && ScheduleChanges.kindOf(d) == ScheduleChanges.Kind.MOVED) {
+            return c.getString(R.string.notify_outage_moved, range(d.removed[0]), range(d.added[0]))
+        }
+        val lines = d.added.take(MAX_RANGES).map {
+            c.getString(R.string.notify_outage_added, range(it), Fmt.duration(c, minutes(it.second - it.first)))
+        } + d.removed.take(MAX_RANGES).map { c.getString(R.string.notify_outage_removed, range(it)) }
+        return lines.joinToString("\n") + if (d.added.size > MAX_RANGES || d.removed.size > MAX_RANGES) "\n…" else ""
+    }
+
+    /** "Tomorrow: first outage at 06:30" or "Tomorrow: no outages". */
+    private fun tomorrowTitle(c: Context, flags: BooleanArray): String {
+        val first = Schedule.offRanges(flags).firstOrNull() ?: return c.getString(R.string.notify_tomorrow_title_none)
+        return c.getString(R.string.notify_tomorrow_title_first, Schedule.slotTime(first.first))
+    }
 
     /** "Outages: 06:30–10:30, 12:30–16:30 · 8h total" or "No outages tomorrow". */
     private fun tomorrowText(c: Context, flags: BooleanArray): String {

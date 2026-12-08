@@ -208,6 +208,22 @@ object Schedule {
         return out
     }
 
+    /** One stretch of the day in slots: [from] to [to] (may be 48), [off] for an outage, false for power. */
+    data class Period(val from: Int, val to: Int, val off: Boolean)
+
+    /** The whole day as consecutive periods, with power and without. */
+    fun periods(flags: BooleanArray): List<Period> {
+        val out = ArrayList<Period>()
+        var i = 0
+        while (i < flags.size) {
+            val s = i
+            val off = flags[i]
+            while (i < flags.size && flags[i] == off) i++
+            out += Period(s, i, off)
+        }
+        return out
+    }
+
     fun offDuration(flags: BooleanArray): Duration = Duration.ofMinutes(flags.count { it } * 30L)
 
     /** Slot to "HH:MM" (48 → "24:00"). */

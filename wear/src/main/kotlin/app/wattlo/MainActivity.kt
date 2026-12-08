@@ -749,11 +749,14 @@ class MainActivity : Activity() {
         })
 
         if (flags == null) return
-        val ranges = Schedule.offRanges(flags)
-        if (ranges.isEmpty()) lists.addView(label(13f, Palette.GREEN).apply { text = getString(R.string.power_all_day) })
-        for ((a, b) in ranges) {
+        val ranges = Schedule.periods(flags)
+        if (ranges.none { it.off }) lists.addView(label(13f, Palette.GREEN).apply { text = getString(R.string.power_all_day) })
+        for ((a, b, off) in ranges) {
+            if (!off && ranges.size == 1) continue
             val past = curSlot >= 0 && b <= curSlot
             val active = curSlot in a until b
+            val hot = if (off) Palette.RED else Palette.GREEN
+            val dim = if (off) Palette.RED_DIM else Palette.GREEN_DIM
             lists.addView(LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -761,15 +764,18 @@ class MainActivity : Activity() {
                 addView(View(context).apply {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
-                        setColor(if (past) Palette.RED_DIM else Palette.RED)
+                        setColor(if (past) dim else hot)
                     }
                 }, LinearLayout.LayoutParams(dp(8f).toInt(), dp(8f).toInt()).apply { rightMargin = dp(8f).toInt() })
                 addView(label(14f, if (past) Palette.LABEL else Palette.GREY, bold = active).apply {
                     text = getString(R.string.time_range, Schedule.slotTime(a), Schedule.slotTime(b))
-                }, LinearLayout.LayoutParams(0, WRAP_CONTENT, 1f))
-                addView(label(12f, if (active) Palette.RED else Palette.LABEL).apply {
-                    text = if (active) getString(R.string.now)
-                    else Fmt.duration(this@MainActivity, java.time.Duration.ofMinutes((b - a) * 30L))
+                })
+                // the present period is marked right after its time
+                if (active) addView(label(12f, hot, bold = true).apply { text = "\u25B6" },
+                    LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { leftMargin = dp(6f).toInt() })
+                addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+                addView(label(12f, if (past) hot and 0xB0FFFFFF.toInt() else hot).apply {
+                    text = Fmt.duration(this@MainActivity, java.time.Duration.ofMinutes((b - a) * 30L))
                 })
             })
         }

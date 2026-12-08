@@ -39,6 +39,20 @@ object ScheduleChanges {
         return Result(todayDiff, if (tomorrow !in old) after[tomorrow] else null)
     }
 
+    /** What a change comes to for the user: more time without power, less of it, or the same amount somewhere else. */
+    enum class Kind { MORE, LESS, MOVED }
+
+    private fun slots(r: List<Pair<Int, Int>>) = r.sumOf { it.second - it.first }
+
+    /** Half hours without power that [d] adds (negative: takes away). */
+    fun netSlots(d: Diff): Int = slots(d.added) - slots(d.removed)
+
+    fun kindOf(d: Diff): Kind = when {
+        netSlots(d) > 0 -> Kind.MORE
+        netSlots(d) < 0 -> Kind.LESS
+        else -> Kind.MOVED
+    }
+
     /** Outage slots from [fromSlot] on that were added / removed, as ranges; null if nothing changed. */
     fun diff(old: BooleanArray, fresh: BooleanArray, fromSlot: Int): Diff? {
         val n = minOf(old.size, fresh.size)
