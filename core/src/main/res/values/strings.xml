@@ -62,7 +62,7 @@
     <string name="region">Region</string>
     <string name="region_poltava">Poltava region</string>
     <string name="region_kharkiv">Kharkiv region</string>
-    <string name="region_dnipro">Dnipropetrovsk region</string>
+    <string name="region_dnipro">Dnipropetrovsk region (DnEM)</string>
     <string name="region_dnipro_cek">Dnipro (CEK)</string>
     <string name="region_odesa">Odesa region</string>
     <string name="region_kyiv_oblast">Kyiv region</string>

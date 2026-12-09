@@ -243,7 +243,7 @@ object Extra {
 
     /** "Poltava" for "Poltava region", "Київ" for "Київ": the name of the region without the kind of region. */
     fun shortRegion(c: android.content.Context, region: Region): String =
-        c.getString(region.nameRes).removeSuffix(" область").removeSuffix(" region").removeSuffix(" city")
+        c.getString(region.nameRes).replace(Regex("\\s+(область|region|city)(?=\\s|$)"), "")
 
     /** "Queue 3.2", or "Queue 3.2 · Lviv" when the queue is in another region than the main queue. */
     fun title(c: android.content.Context, id: String): String {
