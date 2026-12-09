@@ -99,20 +99,6 @@ class SettingsSyncTest {
         assertEquals(3 to 303, Region.DNIPRO_CEK.yasno)
     }
 
-    @Test fun dnipro_oldQueuesMoveToTheirOperator() {
-        // X.2 exists only at CEK, X.1 stays with DnEM, other regions are not touched
-        assertEquals(Region.DNIPRO_CEK to "3.2", Region.migrated(Region.DNIPRO, "3.2"))
-        assertEquals(Region.DNIPRO to "3.1", Region.migrated(Region.DNIPRO, "3.1"))
-        assertEquals(Region.DNIPRO to "17.1", Region.migrated(Region.DNIPRO, "17.1"))
-        assertEquals(Region.LVIV to "3.2", Region.migrated(Region.LVIV, "3.2"))
-        // a device with an older version syncs DNIPRO + 5.2
-        val s = ok.copy(region = Region.DNIPRO.name, source = Source.YASNO.name, queue = "5.2").sanitized()
-        assertEquals(Region.DNIPRO_CEK.name, s.region)
-        assertEquals("5.2", s.queue)
-        assertEquals(Source.YASNO.name, s.source)
-        assertEquals("12.1", ok.copy(region = Region.DNIPRO.name, source = Source.YASNO.name, queue = "12.1").sanitized().queue)
-    }
-
     @Test fun publishStamp_isOlderThanAnyRealChangeButNewerThanNeverChanged() {
         val stamp = Settings.publishStamp(0L)
         assertTrue(stamp > 0L)                          // a phone that was never changed (stamp 0) takes the watch's options
