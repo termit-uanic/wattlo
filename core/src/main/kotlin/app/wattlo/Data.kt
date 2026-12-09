@@ -106,7 +106,10 @@ enum class Region(
 ) {
     POLTAVA("poltavska-oblast", R.string.region_poltava, TWELVE, listOf(Source.WATTLO, Source.POE, Source.BEZSVITLA)),
     KHARKIV("kharkivska-oblast", R.string.region_kharkiv, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA, Source.OE_DATA), dataFile = "Kharkivoblenerho.json"),
-    DNIPRO("dnipropetrovska-oblast", R.string.region_dnipro, TWELVE, listOf(Source.WATTLO, Source.YASNO, Source.DTEK_DATA, Source.BEZSVITLA), yasno = 3 to 301, dataFile = "dnipro.json"),
+    // DnEM (DTEK Dnipro networks): 18 queues X.1; no bezsvitla.com.ua: its page mixes DnEM and CEK. The X.2 queues of the old 12-queue list belong to CEK (see [Region.migrated]).
+    DNIPRO("dnipropetrovska-oblast", R.string.region_dnipro, DNEM_QUEUES, listOf(Source.WATTLO, Source.YASNO, Source.DTEK_DATA), yasno = 3 to 301, dataFile = "dnipro.json"),
+    // CEK (the central electric networks of Dnipro): a separate scheme of 12 queues; only YASNO has it
+    DNIPRO_CEK("dnipro-cek", R.string.region_dnipro_cek, TWELVE, listOf(Source.WATTLO, Source.YASNO), yasno = 3 to 303),
     ODESA("odeska-oblast", R.string.region_odesa, TWELVE, listOf(Source.WATTLO, Source.DTEK_DATA, Source.BEZSVITLA), dataFile = "odesa.json"),
     KYIV_OBLAST("kyivska-oblast", R.string.region_kyiv_oblast, TWELVE, listOf(Source.WATTLO, Source.DTEK_DATA, Source.BEZSVITLA), dataFile = "kyiv-region.json"),
     CHERKASY("cherkaska-oblast", R.string.region_cherkasy, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA, Source.OE_DATA), dataFile = "Cherkasyoblenergo.json"),
@@ -136,6 +139,13 @@ enum class Region(
         val ALL_QUEUES: List<String> get() = entries.flatMap { it.queues }.distinct()
         fun of(name: String?): Region = entries.firstOrNull { it.name == name } ?: POLTAVA
 
+        /**
+         * Older versions had one 12-queue list for the whole Dnipropetrovsk region. DnEM has queues X.1 only (1..18),
+         * the X.2 queues exist only at CEK, so a stored DNIPRO + "X.2" is CEK's queue. Anything else stays as it is.
+         */
+        fun migrated(region: Region, queue: String): Pair<Region, String> =
+            if (region == DNIPRO && queue.endsWith(".2")) DNIPRO_CEK to queue else region to queue
+
         /** All regions in the alphabetical order of their names in the language of [c] (for the lists to choose from). */
         fun sorted(c: android.content.Context): List<Region> {
             val collator = java.text.Collator.getInstance(c.resources.configuration.locales[0])
@@ -143,6 +153,9 @@ enum class Region(
         }
     }
 }
+
+// DnEM, the DTEK networks of Dnipro: 1.1 ... 18.1
+private val DNEM_QUEUES = (1..18).map { "$it.1" }
 
 // the 12 groups of most operators: 1.1, 1.2, 2.1 ... 6.2
 private val TWELVE = (1..6).flatMap { q -> (1..2).map { "$q.$it" } }
@@ -257,7 +270,34 @@ object Settings {
     private fun p(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     /** Poltava region until the user picks another (the setup wizard asks first thing). */
-    fun region(c: Context): Region = Region.of(p(c).getString("region", null))
+    fun region(c: Context): Region { migrateDnipro(c); return Region.of(p(c).getString("region", null)) }
+
+    /**
+     * Once: the Dnipropetrovsk region used to have 12 queues for both of its operators. The queues X.2 are CEK's
+     * (a separate region now): the main queue and the additional ones move there with their names, the rest stays.
+     */
+    private fun migrateDnipro(c: Context) {
+        val sp = p(c)
+        if (sp.getBoolean("dniproCekMigrated", false)) return
+        val e = sp.edit()
+        fun moveLabel(from: String, to: String) {
+            sp.getString("label_$from", null)?.let { e.putString("label_$to", it).remove("label_$from") }
+        }
+        val main = sp.getString("queue", null)
+        if (sp.getString("region", null) == Region.DNIPRO.name && main != null) {
+            val (r, _) = Region.migrated(Region.DNIPRO, main)
+            if (r != Region.DNIPRO) {
+                e.putString("region", r.name).putString("source", r.sources.first().name)
+                moveLabel(Extra.id(Region.DNIPRO, main), Extra.id(r, main))
+            }
+        }
+        val extras = (sp.getString("extraQueues", "") ?: "").split(",").filter { it.isNotEmpty() }.map { id ->
+            val q = Extra.queue(id)
+            val (r, _) = if (Extra.region(id) == Region.DNIPRO) Region.migrated(Region.DNIPRO, q) else return@map id
+            if (r == Region.DNIPRO) id else Extra.id(r, q).also { moveLabel(id, it) }
+        }
+        e.putString("extraQueues", extras.joinToString(",")).putBoolean("dniproCekMigrated", true).apply()
+    }
 
     /** The queues of the chosen region. */
     fun queues(c: Context): List<String> = region(c).queues
@@ -484,7 +524,8 @@ object Settings {
     ) {
         /** Values from the other device are not trusted blindly: anything out of range falls back to the defaults. */
         fun sanitized(): Synced {
-            val r = Region.of(region)
+            // a device with an older version still says DNIPRO for a CEK queue (X.2)
+            val (r, _) = Region.migrated(Region.of(region), queue)
             return copy(
                 region = r.name,
                 source = if (r.sources.any { it.name == source }) source else r.sources.first().name,

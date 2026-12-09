@@ -50,6 +50,7 @@
     <string name="region_poltava">Полтавская область</string>
     <string name="region_kharkiv">Харьковская область</string>
     <string name="region_dnipro">Днепропетровская область</string>
+    <string name="region_dnipro_cek">Днепр (ЦЭК)</string>
     <string name="region_odesa">Одесская область</string>
     <string name="region_kyiv_oblast">Киевская область</string>
     <string name="region_kyiv">Киев</string>

@@ -74,12 +74,13 @@ class SettingsSyncTest {
         assertEquals(60, Region.KYIV.queues.size)
         assertEquals(12, Region.KHARKIV.queues.size)
         assertTrue("60.1" in Region.ALL_QUEUES)
-        assertEquals(22, Region.entries.size)
+        assertEquals(23, Region.entries.size)
         // every JSON source of a region has what it needs to be asked
         for (r in Region.entries) {
             if (Source.YASNO in r.sources) assertTrue(r.name, r.yasno != null)
             if (r.sources.any { it in listOf(Source.DTEK_DATA, Source.OE_DATA, Source.VOE_DATA) }) assertTrue(r.name, r.dataFile != null)
-            assertTrue(r.name, Source.BEZSVITLA in r.sources) // the site with all the regions is always there
+            // the site with all the regions is always there, except Dnipro and CEK: its page mixes the two operators under the same queue names
+            if (r != Region.DNIPRO_CEK && r != Region.DNIPRO) assertTrue(r.name, Source.BEZSVITLA in r.sources)
         }
         assertEquals(Region.entries.size, Region.entries.map { it.slug }.toSet().size)
         assertEquals(14, Region.TERNOPIL.queues.size)
@@ -88,6 +89,28 @@ class SettingsSyncTest {
         assertEquals("1", Region.CHERNIVTSI.defaultQueue)
         assertEquals("1", ok.copy(region = Region.CHERNIVTSI.name, source = Source.BEZSVITLA.name, queue = "1.1").sanitized().queue)
         assertEquals("12.2", ok.copy(region = Region.TERNOPIL.name, source = Source.BEZSVITLA.name, queue = "12.2").sanitized().queue)
+    }
+
+    @Test fun dnipro_hasTwoOperators() {
+        assertEquals(18, Region.DNIPRO.queues.size)
+        assertEquals("18.1", Region.DNIPRO.queues.last())
+        assertEquals(12, Region.DNIPRO_CEK.queues.size)
+        assertEquals(3 to 301, Region.DNIPRO.yasno)
+        assertEquals(3 to 303, Region.DNIPRO_CEK.yasno)
+    }
+
+    @Test fun dnipro_oldQueuesMoveToTheirOperator() {
+        // X.2 exists only at CEK, X.1 stays with DnEM, other regions are not touched
+        assertEquals(Region.DNIPRO_CEK to "3.2", Region.migrated(Region.DNIPRO, "3.2"))
+        assertEquals(Region.DNIPRO to "3.1", Region.migrated(Region.DNIPRO, "3.1"))
+        assertEquals(Region.DNIPRO to "17.1", Region.migrated(Region.DNIPRO, "17.1"))
+        assertEquals(Region.LVIV to "3.2", Region.migrated(Region.LVIV, "3.2"))
+        // a device with an older version syncs DNIPRO + 5.2
+        val s = ok.copy(region = Region.DNIPRO.name, source = Source.YASNO.name, queue = "5.2").sanitized()
+        assertEquals(Region.DNIPRO_CEK.name, s.region)
+        assertEquals("5.2", s.queue)
+        assertEquals(Source.YASNO.name, s.source)
+        assertEquals("12.1", ok.copy(region = Region.DNIPRO.name, source = Source.YASNO.name, queue = "12.1").sanitized().queue)
     }
 
     @Test fun publishStamp_isOlderThanAnyRealChangeButNewerThanNeverChanged() {
