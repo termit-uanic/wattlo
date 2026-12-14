@@ -45,13 +45,16 @@ android {
 
 dependencies {
     implementation(project(":core"))
-    implementation("androidx.wear.tiles:tiles:1.4.1")
-    implementation("androidx.wear.protolayout:protolayout:1.2.1")
-    implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.2.1")
-    implementation("com.google.guava:guava:33.3.1-android")
+    implementation("androidx.wear.tiles:tiles:1.6.2")
+    implementation("androidx.wear.protolayout:protolayout:1.4.2")
+    implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.3.0")
+    // tiles/watchface pull in fragment 1.1.0 and activity 1.0.0, which Google Play flags as outdated SDKs
+    implementation("androidx.fragment:fragment:1.9.1")
+    implementation("androidx.activity:activity:1.13.0")
+    implementation("com.google.guava:guava:33.8.0-android")
     testImplementation("junit:junit:4.13.2")
     // the proto types of ProtoLayout, to measure the size of the tile layouts in a unit test
-    testImplementation("androidx.wear.protolayout:protolayout-proto:1.2.1")
+    testImplementation("androidx.wear.protolayout:protolayout-proto:1.4.2")
 }
 
 // Push messages need the Firebase settings file, which is not in the repository (see .gitignore); without it the app

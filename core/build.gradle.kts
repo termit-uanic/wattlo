@@ -20,13 +20,13 @@ android {
 }
 
 dependencies {
-    api("androidx.work:work-runtime-ktx:2.9.1")
+    api("androidx.work:work-runtime-ktx:2.12.0")
     // Wear OS Data Layer: the shared settings of the watch and the phone (SettingsSync)
-    implementation("com.google.android.gms:play-services-wearable:19.0.0")
+    implementation("com.google.android.gms:play-services-wearable:20.0.1")
     // push messages about changed schedules (topics per region and queue, see Push)
-    implementation(platform("com.google.firebase:firebase-bom:33.16.0"))
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-messaging")
     testImplementation("junit:junit:4.13.2")
     // org.json of the Android runtime is only a stub in unit tests
-    testImplementation("org.json:json:20240303")
+    testImplementation("org.json:json:20261213")
 }
