@@ -18,6 +18,7 @@ import androidx.wear.protolayout.ModifiersBuilders
 import androidx.wear.protolayout.ResourceBuilders
 import androidx.wear.protolayout.TimelineBuilders
 import androidx.wear.protolayout.TypeBuilders
+import androidx.wear.protolayout.expression.DynamicBuilders
 import androidx.wear.protolayout.expression.DynamicBuilders.DynamicInstant
 import androidx.wear.protolayout.expression.DynamicBuilders.DynamicString
 import androidx.wear.tiles.RequestBuilders
@@ -26,6 +27,7 @@ import androidx.wear.tiles.TileService
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import java.time.LocalDate
+import java.time.Instant
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
@@ -275,7 +277,7 @@ open class WattloTileService : TileService() {
                     if (err != null || o.stale) {
                         val from = if (t.toLocalDate() == now.toLocalDate()) hhmm(t) else t.format(DDHHMM)
                         text(getString(R.string.tile_data_from, from), 10f, AMBER)
-                    } else text(getString(R.string.tile_updated, hhmm(t)), 10f, LABEL)
+                    } else updatedLine(t, now, fetched)
                 )
         }
         return Box.Builder()
@@ -302,20 +304,8 @@ open class WattloTileService : TileService() {
         val pre = if (st.changeIsMinimum) "≥ " else ""
         val dur = DynamicInstant.platformTimeWithSecondsPrecision()
             .durationUntil(DynamicInstant.withSecondsPrecision(st.changeAt.toInstant().plusSeconds(59)))
-        val h = dur.toIntHours()
-        val m = dur.minutesPart
         fun c(s: String) = DynamicString.constant(s)
-        val unitH = getString(R.string.unit_h)
-        val unitM = getString(R.string.unit_m)
-        val dyn = c(pre).concat(
-            DynamicString.onCondition(h.gte(1))
-                .use(
-                    DynamicString.onCondition(m.lt(1))
-                        .use(h.format().concat(c(unitH)))
-                        .elseUse(h.format().concat(c("$unitH ")).concat(m.format()).concat(c(unitM)))
-                )
-                .elseUse(m.format().concat(c(unitM)))
-        )
+        val dyn = c(pre).concat(durationText(dur))
         val fallback = pre + Fmt.duration(this, st.remaining(now).plusSeconds(59))
         val text = Text.Builder()
             .setText(TypeBuilders.StringProp.Builder(fallback).setDynamicValue(dyn).build())
@@ -448,6 +438,55 @@ open class WattloTileService : TileService() {
     private fun hhmm(t: ZonedDateTime): String =
         if (t.hour == 0 && t.minute == 0 && t.toLocalDate() != ZonedDateTime.now(Schedule.ZONE).toLocalDate())
             "24:00" else t.format(HHMM)
+
+    /** "2h 17m" / "5h" / "34m" (localized units) from a dynamic duration, whole minutes. */
+    private fun durationText(dur: DynamicBuilders.DynamicDuration): DynamicString {
+        val h = dur.toIntHours()
+        val m = dur.minutesPart
+        fun c(s: String) = DynamicString.constant(s)
+        val unitH = getString(R.string.unit_h)
+        val unitM = getString(R.string.unit_m)
+        return DynamicString.onCondition(h.gte(1))
+            .use(
+                DynamicString.onCondition(m.lt(1))
+                    .use(h.format().concat(c(unitH)))
+                    .elseUse(h.format().concat(c("$unitH ")).concat(m.format()).concat(c(unitM)))
+            )
+            .elseUse(m.format().concat(c(unitM)))
+    }
+
+    /**
+     * "updated 7m ago (18:22)": the age is a dynamic expression, so it keeps counting inside a half-hour layout.
+     * Older renderers without support show the static value as of the layout start. The string templates must put the
+     * age first and the clock time second (they do in every language).
+     */
+    private fun updatedLine(t: ZonedDateTime, now: ZonedDateTime, fetchedMs: Long): LayoutElement {
+        val m1 = "\u0001"
+        val m2 = "\u0002"
+        val clock = hhmm(t)
+        val (pre, rest) = getString(R.string.tile_updated_age, m1, m2).split(m1).let { it[0] to it.getOrElse(1) { "" } }
+        val (mid, post) = rest.split(m2).let { it[0] to it.getOrElse(1) { "" } }
+        val (agoPre, agoPost) = getString(R.string.ago_fmt, m1).split(m1).let { it[0] to it.getOrElse(1) { "" } }
+        fun c(s: String) = DynamicString.constant(s)
+        val age = DynamicInstant.withSecondsPrecision(Instant.ofEpochMilli(fetchedMs))
+            .durationUntil(DynamicInstant.platformTimeWithSecondsPrecision())
+        val dyn = c(pre).concat(
+            DynamicString.onCondition(age.toIntMinutes().lt(1))
+                .use(c(getString(R.string.ago_now)))
+                .elseUse(c(agoPre).concat(durationText(age)).concat(c(agoPost)))
+        ).concat(c(mid + clock + post))
+        val fallback = getString(R.string.tile_updated_age, Fmt.ago(this, java.time.Duration.between(t, now)), clock)
+        return Text.Builder()
+            .setText(TypeBuilders.StringProp.Builder(fallback).setDynamicValue(dyn).build())
+            .setLayoutConstraintsForDynamicText(
+                TypeBuilders.StringLayoutConstraint.Builder(
+                    getString(R.string.tile_updated_age, getString(R.string.ago_fmt, getString(R.string.duration_hm, 2, 59)), "23:59")
+                ).setAlignment(LayoutElementBuilders.TEXT_ALIGN_CENTER).build()
+            )
+            .setMaxLines(1)
+            .setFontStyle(FontStyle.Builder().setSize(sp(10f)).setColor(argb(LABEL)).build())
+            .build()
+    }
 
     private fun gap(h: Float): LayoutElement = Spacer.Builder().setHeight(dp(h)).build()
 

@@ -89,6 +89,10 @@
     <string name="tomorrow">Tomorrow</string>
     <string name="yellow_hint">yellow — switching, power may be off</string>
     <string name="updated_at">Updated %1$s</string>
+    <string name="ago_now">just now</string>
+    <string name="ago_fmt">%1$s ago</string>
+    <string name="updated_age">Updated %1$s (%2$s)</string>
+    <string name="tile_updated_age">updated %1$s (%2$s)</string>
     <string name="never_updated">Not updated yet</string>
     <string name="warning_prefix" translatable="false">⚠ %1$s</string>
     <string name="notifications_blocked">⚠ notifications are blocked</string>

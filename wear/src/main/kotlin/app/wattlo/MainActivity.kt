@@ -519,6 +519,26 @@ class MainActivity : Activity() {
         renderHead(Schedule.status(days, now), now, Schedule.at(maybe, now) == true)
         todayDial?.setNow(now.hour * 60 + now.minute) // the "now" mark of today's ring
         liveUpdate?.invoke()
+        updateFooter()
+    }
+
+    /** The "Updated 7m ago (18:22)" footer; redrawn every minute so the age keeps moving. */
+    private fun updateFooter() {
+        val today = ZonedDateTime.now(Schedule.ZONE).toLocalDate()
+        val sb = StringBuilder()
+        val fetched = Store.fetchedAt(this)
+        if (fetched > 0) {
+            val t = Instant.ofEpochMilli(fetched).atZone(Schedule.ZONE)
+            val whenText = t.format(if (t.toLocalDate() == today) HHMM else DDHHMM)
+            val ago = Fmt.ago(this, java.time.Duration.ofMillis(System.currentTimeMillis() - fetched))
+            sb.append(if (ago.isEmpty()) getString(R.string.updated_at, whenText) else getString(R.string.updated_age, ago, whenText))
+        } else if (!busy) sb.append(getString(R.string.never_updated))
+        val err = Store.error(this)
+        err?.let { sb.append("\n").append(getString(R.string.warning_prefix, it)) }
+        val stale = Store.isStale(this)
+        if (stale && err == null) sb.insert(0, "⚠ ")
+        footer.text = sb
+        footer.setTextColor(if (err != null || stale) Palette.AMBER else Palette.LABEL)
     }
 
     private fun renderContent() {
@@ -548,18 +568,7 @@ class MainActivity : Activity() {
             })
         }
 
-        val sb = StringBuilder()
-        val fetched = Store.fetchedAt(this)
-        if (fetched > 0) {
-            val t = Instant.ofEpochMilli(fetched).atZone(Schedule.ZONE)
-            sb.append(getString(R.string.updated_at, t.format(if (t.toLocalDate() == today) HHMM else DDHHMM)))
-        } else if (!busy) sb.append(getString(R.string.never_updated))
-        val err = Store.error(this)
-        err?.let { sb.append("\n").append(getString(R.string.warning_prefix, it)) }
-        val stale = Store.isStale(this)
-        if (stale && err == null) sb.insert(0, "⚠ ")
-        footer.text = sb
-        footer.setTextColor(if (err != null || stale) Palette.AMBER else Palette.LABEL)
+        updateFooter()
 
         val src = Settings.source(this)
         regionRow.text = getString(R.string.two_lines, getString(R.string.region), getString(Settings.region(this).nameRes))

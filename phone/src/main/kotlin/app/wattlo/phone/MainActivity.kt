@@ -218,6 +218,26 @@ class MainActivity : Activity() {
         renderHead(Schedule.status(days, now), now, Schedule.at(maybe, now) == true)
         todayDial?.setNow(now.hour * 60 + now.minute)
         liveUpdate?.invoke()
+        updateFooter()
+    }
+
+    /** The "Updated 7m ago (18:22)" footer; redrawn every minute so the age keeps moving. */
+    private fun updateFooter() {
+        val today = ZonedDateTime.now(Schedule.ZONE).toLocalDate()
+        val sb = StringBuilder()
+        val fetched = Store.fetchedAt(this, shown)
+        if (fetched > 0) {
+            val t = Instant.ofEpochMilli(fetched).atZone(Schedule.ZONE)
+            val whenText = t.format(if (t.toLocalDate() == today) HHMM else DDHHMM)
+            val ago = Fmt.ago(this, java.time.Duration.ofMillis(System.currentTimeMillis() - fetched))
+            sb.append(if (ago.isEmpty()) getString(CoreR.string.updated_at, whenText) else getString(CoreR.string.updated_age, ago, whenText))
+        } else if (!busy) sb.append(getString(CoreR.string.never_updated))
+        val err = Store.error(this, shown)
+        err?.let { sb.append("\n").append(getString(CoreR.string.warning_prefix, it)) }
+        val stale = Store.isStale(this, q = shown)
+        if (stale && err == null) sb.insert(0, "⚠ ")
+        footer.text = sb
+        footer.setTextColor(if (err != null || stale) Palette.AMBER else Palette.LABEL)
     }
 
     private fun renderContent() {
@@ -249,18 +269,7 @@ class MainActivity : Activity() {
             })
         }
 
-        val sb = StringBuilder()
-        val fetched = Store.fetchedAt(this, shown)
-        if (fetched > 0) {
-            val t = Instant.ofEpochMilli(fetched).atZone(Schedule.ZONE)
-            sb.append(getString(CoreR.string.updated_at, t.format(if (t.toLocalDate() == today) HHMM else DDHHMM)))
-        } else if (!busy) sb.append(getString(CoreR.string.never_updated))
-        val err = Store.error(this, shown)
-        err?.let { sb.append("\n").append(getString(CoreR.string.warning_prefix, it)) }
-        val stale = Store.isStale(this, q = shown)
-        if (stale && err == null) sb.insert(0, "⚠ ")
-        footer.text = sb
-        footer.setTextColor(if (err != null || stale) Palette.AMBER else Palette.LABEL)
+        updateFooter()
     }
 
     private fun renderHead(st: Schedule.Status?, now: ZonedDateTime, switching: Boolean) {

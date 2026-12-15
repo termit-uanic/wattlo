@@ -76,6 +76,10 @@
     <string name="tomorrow">Завтра</string>
     <string name="yellow_hint">жовте — перемикання, світла може не бути</string>
     <string name="updated_at">Оновлено %1$s</string>
+    <string name="ago_now">щойно</string>
+    <string name="ago_fmt">%1$s тому</string>
+    <string name="updated_age">Оновлено %1$s (%2$s)</string>
+    <string name="tile_updated_age">оновлено %1$s (%2$s)</string>
     <string name="never_updated">Ще не оновлювалось</string>
     <string name="notifications_blocked">⚠ сповіщення заборонені</string>
     <string name="yellow_as_outage">Жовті слоти\nозначають відключення</string>
