@@ -15,6 +15,7 @@ import androidx.wear.protolayout.LayoutElementBuilders.Row
 import androidx.wear.protolayout.LayoutElementBuilders.Spacer
 import androidx.wear.protolayout.LayoutElementBuilders.Text
 import androidx.wear.protolayout.ModifiersBuilders
+import androidx.wear.protolayout.ProtoLayoutScope
 import androidx.wear.protolayout.ResourceBuilders
 import androidx.wear.protolayout.TimelineBuilders
 import androidx.wear.protolayout.TypeBuilders
@@ -89,7 +90,7 @@ open class WattloTileService : TileService() {
                 TimelineBuilders.TimelineEntry.Builder()
                     .setLayout(
                         LayoutElementBuilders.Layout.Builder()
-                            .setRoot(render(days, t, err, fetched, o))
+                            .setRoot(render(days, t, err, fetched, o, requestParams.scope))
                             .build()
                     )
                     .setValidity(
@@ -104,27 +105,11 @@ open class WattloTileService : TileService() {
 
         return Futures.immediateFuture(
             TileBuilders.Tile.Builder()
-                .setResourcesVersion(RES_VERSION)
                 .setFreshnessIntervalMillis(FRESHNESS_MS)
                 .setTileTimeline(timeline.build())
                 .build()
         )
     }
-
-    override fun onTileResourcesRequest(
-        requestParams: RequestBuilders.ResourcesRequest
-    ): ListenableFuture<ResourceBuilders.Resources> =
-        Futures.immediateFuture(
-            ResourceBuilders.Resources.Builder().setVersion(RES_VERSION)
-                .addIdToImageMapping(
-                    HALO_RES,
-                    ResourceBuilders.ImageResource.Builder()
-                        .setAndroidResourceByResId(
-                            ResourceBuilders.AndroidImageResourceByResId.Builder().setResourceId(app.wattlo.R.drawable.tile_halo).build()
-                        ).build()
-                )
-                .build()
-        )
 
     // ---------------------------------------------------------------- layout
 
@@ -134,6 +119,7 @@ open class WattloTileService : TileService() {
         err: String?,
         fetched: Long,
         o: Opts,
+        scope: ProtoLayoutScope,
     ): LayoutElement {
         val st = Schedule.status(days, now)
         return Box.Builder()
@@ -159,7 +145,7 @@ open class WattloTileService : TileService() {
                     .build()
             )
             .apply {
-                if (st != null) addContent(halo(stateColor(st, now, o)))
+                if (st != null) addContent(halo(stateColor(st, now, o), scope))
                 if (arcMode) TileRing.arcRibbon(Ribbon.watch(days, o.maybe, Settings.maybeIsOff(this@WattloTileService), now), getString(R.string.tomorrow)).forEach { addContent(it) }
                 else if (radarMode) radar(days, now, o).forEach { addContent(it) }
                 else if (!lineMode) ring(days, now, o).forEach { addContent(it) }
@@ -188,11 +174,19 @@ open class WattloTileService : TileService() {
      * A soft glow of the state's colour behind the words, as on the phone. The picture is a white disc that fades to
      * nothing at its edge (tile_halo); the tint gives it the colour and the strength.
      */
-    private fun halo(color: Int): LayoutElement {
+    /** The glow disc; the scope registers it for the tile and versions it by its content. */
+    private val haloResource: ResourceBuilders.ImageResource by lazy {
+        ResourceBuilders.ImageResource.Builder()
+            .setAndroidResourceByResId(
+                ResourceBuilders.AndroidImageResourceByResId.Builder().setResourceId(app.wattlo.R.drawable.tile_halo).build()
+            ).build()
+    }
+
+    private fun halo(color: Int, scope: ProtoLayoutScope): LayoutElement {
         val top = lineMode || arcMode
         val (w, h) = if (top) 240f to 190f else 210f to 210f
-        val image = LayoutElementBuilders.Image.Builder()
-            .setResourceId(HALO_RES).setWidth(dp(w)).setHeight(dp(h))
+        val image = LayoutElementBuilders.Image.Builder(scope)
+            .setImageResource(haloResource).setWidth(dp(w)).setHeight(dp(h))
             .setContentScaleMode(LayoutElementBuilders.CONTENT_SCALE_MODE_FILL_BOUNDS)
             .setColorFilter(
                 LayoutElementBuilders.ColorFilter.Builder().setTint(argb((HALO_STRENGTH shl 24) or (color and 0xFFFFFF))).build()
@@ -504,8 +498,6 @@ open class WattloTileService : TileService() {
             .build()
 
     private companion object {
-        const val RES_VERSION = "6"
-        private const val HALO_RES = "halo"
 
         /** How strong the glow is at its centre (of 255); weaker than on the phone because the screen is AMOLED. */
         private const val HALO_STRENGTH = 0x40
