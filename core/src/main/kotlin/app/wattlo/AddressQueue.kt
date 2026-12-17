@@ -38,7 +38,8 @@ object AddressQueue {
         val city = a.locality.orEmpty().lowercase()
         return when {
             city == "київ" || (admin.contains("київ") && !admin.contains("област")) -> listOf(Region.KYIV)
-            // Dnipro: YASNO lists the streets and the houses, but answers 404 to the queue of every house (checked 2026-12-17)
+            // Dnipro: the house is in one of two operators (DnEM, CEK) of YASNO, both are asked; the place (cityId) is required
+            admin.contains("дніпропетровськ") -> if (norm(city) == "дніпро") listOf(Region.DNIPRO, Region.DNIPRO_CEK) else listOf(Region.DNIPRO)
             admin.contains("полтавськ") -> listOf(Region.POLTAVA)
             admin.contains("житомирськ") -> listOf(Region.ZHYTOMYR)
             else -> emptyList()
@@ -69,7 +70,14 @@ object AddressQueue {
         val core = streetCore(a.street)
         if (core.length < 2) return emptyList()
         val base = YASNO
-        val q = "regionId=$regionId&dsoId=$dsoId"
+        var q = "regionId=$regionId&dsoId=$dsoId"
+        // where the operator has places (Dnipro region): without the place the street ids of the answers are other ones and the queue is 404
+        if (region == Region.DNIPRO || region == Region.DNIPRO_CEK) {
+            val city = a.locality?.trim().orEmpty()
+            val place = array(Http.request("$base/cities?$q")).objects()
+                .firstOrNull { norm(it.getString("value").removePrefix("м.").trim()) == norm(city) } ?: return emptyList()
+            q += "&cityId=${place.getLong("id")}"
+        }
         // The search finds a text inside the whole name and answers at most 20 names, and a street has many names there
         // ("вул. Садова", "вул. Садова (Осокорки)", "вул. Садова 4, Осокорки"): several searches, to get past the limit
         val queries = mutableListOf(core, "$core (", "$core ${a.house}")

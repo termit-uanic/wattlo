@@ -25,7 +25,8 @@ class AddressQueueTest {
     @Test fun regionsByPlace() {
         fun a(admin: String?, city: String?) = AddressQueue.Address(admin, city, "x", "1")
         assertEquals(listOf(Region.KYIV), AddressQueue.regionsFor(a("Київ", "Київ")))
-        assertTrue(AddressQueue.regionsFor(a("Дніпропетровська область", "Дніпро")).isEmpty())
+        assertEquals(listOf(Region.DNIPRO, Region.DNIPRO_CEK), AddressQueue.regionsFor(a("Дніпропетровська область", "Дніпро")))
+        assertEquals(listOf(Region.DNIPRO), AddressQueue.regionsFor(a("Дніпропетровська область", "Кам'янське")))
         assertEquals(listOf(Region.POLTAVA), AddressQueue.regionsFor(a("Полтавська область", "Миргород")))
         assertTrue(AddressQueue.regionsFor(a("Львівська область", "Львів")).isEmpty())
     }
