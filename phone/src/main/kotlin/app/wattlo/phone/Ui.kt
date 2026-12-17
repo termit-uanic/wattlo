@@ -1,5 +1,6 @@
 package app.wattlo.phone
 
+import androidx.core.graphics.drawable.toDrawable
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -78,7 +79,7 @@ class Ui(private val ctx: Context) {
         return ctx.getDrawable(R.drawable.ic_chevron)!!.mutate().apply { setTint(Palette.LABEL); setBounds(0, 0, size, size) }
     }
 
-    private fun ripple() = RippleDrawable(ColorStateList.valueOf(0x24FFFFFF), null, ColorDrawable(Color.WHITE))
+    private fun ripple() = RippleDrawable(ColorStateList.valueOf(0x24FFFFFF), null, Color.WHITE.toDrawable())
 
     private fun rowPadding(v: View) = v.setPadding(dp(14f).toInt(), dp(12f).toInt(), dp(14f).toInt(), dp(12f).toInt())
 

@@ -1,5 +1,6 @@
 package app.wattlo.phone
 
+import androidx.core.graphics.createBitmap
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -16,7 +17,7 @@ object RibbonBitmap {
     fun render(c: Context, w: Ribbon.Window, widthDp: Float, style: RibbonStyle): Bitmap {
         val painter = RibbonPainter(c)
         val width = (widthDp * c.resources.displayMetrics.density).toInt().coerceIn(240, 1800)
-        val bmp = Bitmap.createBitmap(width, ceil(painter.height(style)).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(width, ceil(painter.height(style)).toInt().coerceAtLeast(1))
         painter.draw(Canvas(bmp), w, 0f, 0f, width.toFloat(), style)
         return bmp
     }
@@ -27,7 +28,7 @@ object RadarBitmap {
     fun render(c: Context, w: Ribbon.Window, sizeDp: Float): Bitmap {
         val d = c.resources.displayMetrics.density
         val size = (sizeDp * d).toInt().coerceIn(160, 900)
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(size, size)
         app.wattlo.RadarPainter(c).draw(Canvas(bmp), w, size / 2f, size / 2f, size / 2f - 5f * d, 8f, labels = false)
         return bmp
     }
@@ -38,7 +39,7 @@ object PeriodRingBitmap {
     fun render(c: Context, fraction: Float, color: Int, sizeDp: Float): Bitmap {
         val d = c.resources.displayMetrics.density
         val size = (sizeDp * d).toInt().coerceIn(120, 720)
-        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(size, size)
         val cv = Canvas(bmp)
         val stroke = size * 0.075f
         val box = android.graphics.RectF(stroke / 2, stroke / 2, size - stroke / 2, size - stroke / 2)

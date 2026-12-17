@@ -1,5 +1,7 @@
 package app.wattlo.phone
 
+import androidx.core.view.isNotEmpty
+import androidx.core.content.edit
 import android.app.Activity
 import app.wattlo.Halo
 import android.content.Intent
@@ -67,7 +69,7 @@ class MainActivity : Activity() {
     private val uiPrefs by lazy { getSharedPreferences("phone_ui", MODE_PRIVATE) }
     private var shown: String?
         get() = uiPrefs.getString("shown", null)?.takeIf { it in Settings.extraQueues(this) }
-        set(v) { uiPrefs.edit().putString("shown", v).apply() }
+        set(v) { uiPrefs.edit { putString("shown", v) } }
 
     /** What the lists and the footer were built for: the day, the half-hour slot, the data and its error. */
     private var shownSlot = ""
@@ -355,7 +357,7 @@ class MainActivity : Activity() {
         if (curSlot >= 0) todayDial = dial
 
         lists.addView(dial, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT).apply {
-            topMargin = ui.dp(if (lists.childCount > 0) 24f else 0f).toInt()
+            topMargin = ui.dp(if (lists.isNotEmpty()) 24f else 0f).toInt()
         })
 
         if (flags == null) return

@@ -1,5 +1,7 @@
 package app.wattlo.phone
 
+import androidx.core.net.toUri
+import androidx.core.content.edit
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
@@ -35,6 +37,8 @@ class SettingsActivity : Activity() {
     private lateinit var regionRow: TextView
     private lateinit var sourceRow: TextView
     private lateinit var queueRow: TextView
+    private lateinit var gpsRow: TextView
+    private val gps by lazy { GpsQueue(this, ::useFoundQueue) }
     private lateinit var extraQueuesRow: TextView
     private lateinit var queueLabelsRow: TextView
     private lateinit var yellow: SwitchRow
@@ -53,7 +57,7 @@ class SettingsActivity : Activity() {
     private val uiPrefs by lazy { getSharedPreferences("phone_ui", MODE_PRIVATE) }
     private var watchReady: Boolean
         get() = uiPrefs.getBoolean("watchReady", false)
-        set(v) { uiPrefs.edit().putBoolean("watchReady", v).apply() }
+        set(v) { uiPrefs.edit { putBoolean("watchReady", v) } }
     private lateinit var notifyOffRow: TextView
     private lateinit var notifyOnRow: TextView
     private lateinit var notifyToday: SwitchRow
@@ -71,6 +75,7 @@ class SettingsActivity : Activity() {
         regionRow = ui.groupRow(R.drawable.ic_tab_queues) { pickRegion() }
         sourceRow = ui.groupRow(R.drawable.ic_cloud) { pickSource() }
         queueRow = ui.groupRow(R.drawable.ic_tab_queues) { pickQueue() }
+        gpsRow = ui.groupRow(R.drawable.ic_tab_queues) { gps.start() }
         extraQueuesRow = ui.groupRow(R.drawable.ic_add_circle) { pickExtraQueues() }
         queueLabelsRow = ui.groupRow(R.drawable.ic_text_size) { pickQueueLabels() }
         yellow = ui.switchRow(R.drawable.ic_warning) {
@@ -142,7 +147,7 @@ class SettingsActivity : Activity() {
             addView(ui.label(26f, Palette.WHITE, bold = true).apply { text = getString(CoreR.string.settings) })
 
             addView(ui.section(getString(R.string.data_title)))
-            addView(ui.group(regionRow, sourceRow, queueRow, extraQueuesRow, queueLabelsRow, yellow.card), ui.lp())
+            addView(ui.group(regionRow, sourceRow, queueRow, gpsRow, extraQueuesRow, queueLabelsRow, yellow.card), ui.lp())
 
             addView(ui.section(getString(R.string.display_title)))
             addView(ui.group(viewRow, ringsRow, labelsRow), ui.lp())
@@ -198,6 +203,8 @@ class SettingsActivity : Activity() {
         Widgets.updateAll(this) // a ring setting may have changed
     }
 
+    // Android 13+ delivers the back gesture to the callback of onBack(); this override is for Android 12 and older (minSdk 26)
+    @android.annotation.SuppressLint("GestureBackNavigation")
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = openTab(Tab.NOW)
 
@@ -241,6 +248,25 @@ class SettingsActivity : Activity() {
         ) { i -> applyDataSetting { Settings.set(this, queue = all[i]) } }
     }
 
+    /** The queue found by the position: the main one (the region follows it) or one more of the extra queues. */
+    private fun useFoundQueue(region: Region, queue: String, asMain: Boolean) {
+        if (asMain) {
+            applyDataSetting { Settings.setRegion(this, region); Settings.set(this, queue = queue) }
+            return
+        }
+        val id = Extra.id(region, queue)
+        val extras = Settings.extraQueues(this)
+        when {
+            id == Extra.id(Settings.region(this), Settings.queue(this)) || id in extras -> Unit // already there
+            extras.size >= Extra.MAX -> android.widget.Toast.makeText(this, resources.getQuantityString(R.plurals.queues_extra_max, Extra.MAX, Extra.MAX), android.widget.Toast.LENGTH_LONG).show()
+            else -> {
+                Settings.setExtraQueues(this, extras + id)
+                render()
+                Refresh.now(this)
+            }
+        }
+    }
+
     /** "Parents · Lviv region · Queue 1.1" (the name is only there if the user gave one). */
     private fun describe(id: String): String {
         val label = Settings.queueLabel(this, id)
@@ -277,7 +303,7 @@ class SettingsActivity : Activity() {
     private fun addExtraQueue() {
         val extras = Settings.extraQueues(this)
         if (extras.size >= Extra.MAX) {
-            android.widget.Toast.makeText(this, getString(R.string.queues_extra_max, Extra.MAX), android.widget.Toast.LENGTH_LONG).show()
+            android.widget.Toast.makeText(this, resources.getQuantityString(R.plurals.queues_extra_max, Extra.MAX, Extra.MAX), android.widget.Toast.LENGTH_LONG).show()
             return pickExtraQueues()
         }
         val regions = Region.sorted(this)
@@ -340,7 +366,7 @@ class SettingsActivity : Activity() {
         val sites = Source.entries
         AlertDialog.Builder(this)
             .setTitle(R.string.sources_title)
-            .setItems(sites.map { it.host }.toTypedArray()) { _, i -> tryStart(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(sites[i].url))) }
+            .setItems(sites.map { it.host }.toTypedArray()) { _, i -> tryStart(Intent(Intent.ACTION_VIEW, sites[i].url.toUri())) }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
     }
@@ -383,7 +409,7 @@ class SettingsActivity : Activity() {
         val node = nodeIds.firstOrNull()
         val ok = node != null && runCatching {
             val page = Intent(Intent.ACTION_VIEW).addCategory(Intent.CATEGORY_BROWSABLE)
-                .setData(Uri.parse("market://details?id=$packageName"))
+                .setData("market://details?id=$packageName".toUri())
             androidx.wear.remote.interactions.RemoteActivityHelper(this).startRemoteActivity(page, node)
         }.isSuccess
         android.widget.Toast.makeText(
@@ -465,6 +491,10 @@ class SettingsActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == GpsQueue.REQUEST) {
+            gps.onPermissionResult(requestCode)
+            return
+        }
         Notify.schedule(this)
         render()
     }
@@ -527,6 +557,7 @@ class SettingsActivity : Activity() {
         regionRow.text = getString(CoreR.string.two_lines, getString(CoreR.string.region), getString(Settings.region(this).nameRes))
         sourceRow.text = getString(CoreR.string.two_lines, getString(CoreR.string.source), Settings.source(this).host)
         queueRow.text = getString(CoreR.string.two_lines, getString(R.string.queue_main_title), Settings.queue(this))
+        gpsRow.text = getString(CoreR.string.two_lines, getString(R.string.gps_title), getString(R.string.gps_hint))
         extraQueuesRow.text = getString(
             CoreR.string.two_lines, getString(R.string.queues_extra_title),
             Settings.extraQueues(this).joinToString(", ") { Extra.text(this, it) }.ifEmpty { getString(R.string.queues_extra_none) }

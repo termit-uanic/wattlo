@@ -1,5 +1,6 @@
 package app.wattlo.phone
 
+import androidx.core.graphics.createBitmap
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -29,7 +30,7 @@ object WidgetRing {
         rings: Int, yellowAsOutage: Boolean, shownLabels: RingLabels = RingLabels.NONE, px: Int = 360, center: RingCenter? = null,
     ): Bitmap {
         val labels = shownLabels
-        val bmp = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(px, px)
         val cv = Canvas(bmp)
         val size = px.toFloat()
         val c = size / 2

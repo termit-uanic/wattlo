@@ -1,5 +1,6 @@
 package app.wattlo.phone
 
+import androidx.core.graphics.withTranslation
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
@@ -106,10 +107,7 @@ class TimelineView(c: Context, private var columns: List<TimelineColumn>) : View
             val w = (colW - dp(16f)).toInt()
             val layout = StaticLayout.Builder.obtain(col.placeholder, 0, col.placeholder.length, tp, w)
                 .setAlignment(Layout.Alignment.ALIGN_CENTER).build()
-            canvas.save()
-            canvas.translate(left + dp(8f), top + (bottom - top) / 2 - layout.height / 2)
-            layout.draw(canvas)
-            canvas.restore()
+            canvas.withTranslation(left + dp(8f), top + (bottom - top) / 2 - layout.height / 2) { layout.draw(this) }
             return
         }
         canvas.save()

@@ -61,6 +61,7 @@ class DialView(c: Context, private var data: DialData) : View(c) {
     }
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER }
     private val oval = RectF()
+    private val ringRadii = FloatArray(2) // reused by every draw; a dial has one or two rings
 
     /** Moves the "now" mark and the highlighted hour (called every minute). */
     fun setNow(minute: Int) {
@@ -98,7 +99,9 @@ class DialView(c: Context, private var data: DialData) : View(c) {
         val ringGap = dp(4f)
         val outer = labelR - labelSize / 2 - dp(5f)
         // radius of the middle of each ring, outermost first
-        val ringR = FloatArray(rings) { outer - thickness / 2 - it * (thickness + ringGap) }
+        check(rings <= ringRadii.size) { "a dial has at most ${ringRadii.size} rings" }
+        val ringR = ringRadii
+        for (k in 0 until rings) ringR[k] = outer - thickness / 2 - k * (thickness + ringGap)
         val fullStroke = dp(if (two) 5f else 5.5f)
         dash.strokeWidth = fullStroke
 

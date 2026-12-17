@@ -1,5 +1,7 @@
 package app.wattlo.phone
 
+import androidx.core.net.toUri
+import androidx.core.content.edit
 import android.app.Activity
 import android.content.Intent
 import android.graphics.Bitmap
@@ -92,6 +94,8 @@ class SetupActivity : Activity() {
 
     private fun back() { filter = ""; if (step > 0) { step--; show() } else finish() }
 
+    // Android 13+ delivers the back gesture to the callback of onBack(); this override is for Android 12 and older (minSdk 26)
+    @android.annotation.SuppressLint("GestureBackNavigation")
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = back()
 
@@ -218,7 +222,7 @@ class SetupActivity : Activity() {
             text = getString(if (poltava) R.string.setup_queue_hint else R.string.setup_queue_hint_other)
             setPadding(ui.dp(4f).toInt(), ui.dp(16f).toInt(), 0, 0)
             val url = if (poltava) "https://www.poe.pl.ua/disconnection/power-outages/" else "https://bezsvitla.com.ua/${region.slug}"
-            setOnClickListener { tryStart(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+            setOnClickListener { tryStart(Intent(Intent.ACTION_VIEW, url.toUri())) }
         })
     }
 
@@ -367,7 +371,7 @@ class SetupActivity : Activity() {
         fun isDone(c: android.content.Context): Boolean = c.getSharedPreferences("phone_ui", android.content.Context.MODE_PRIVATE).getBoolean("setupDone", false)
 
         fun markDone(c: android.content.Context) {
-            c.getSharedPreferences("phone_ui", android.content.Context.MODE_PRIVATE).edit().putBoolean("setupDone", true).apply()
+            c.getSharedPreferences("phone_ui", android.content.Context.MODE_PRIVATE).edit { putBoolean("setupDone", true) }
         }
     }
 }

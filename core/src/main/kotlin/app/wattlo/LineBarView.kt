@@ -36,6 +36,7 @@ class LineBarView(c: Context, private var data: LineBarData, private val barDp: 
     private val text = Paint(Paint.ANTI_ALIAS_FLAG)
     private val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; color = Palette.NODATA }
     private val oval = RectF()
+    private val dashed by lazy { DashPathEffect(floatArrayOf(dp(5f), dp(4f)), 0f) } // the dashed frame of an empty day
 
     fun setData(d: LineBarData) { data = d; requestLayout(); invalidate() }
 
@@ -63,7 +64,7 @@ class LineBarView(c: Context, private var data: LineBarData, private val barDp: 
         }
         if (d.placeholder != null) {
             frame.strokeWidth = dp(1.5f)
-            frame.pathEffect = DashPathEffect(floatArrayOf(dp(5f), dp(4f)), 0f)
+            frame.pathEffect = dashed
             oval.set(dp(1f), top, w - dp(1f), bottom)
             canvas.drawRoundRect(oval, dp(8f), dp(8f), frame)
             text.textSize = sp(labelSp + 1f)

@@ -93,7 +93,10 @@
     <string name="queues_extra_add">Add a queue…</string>
     <string name="queues_extra_remove">Remove %1$s?</string>
     <string name="queues_extra_remove_button">Remove</string>
-    <string name="queues_extra_max">Up to %1$d extra queues</string>
+    <plurals name="queues_extra_max">
+        <item quantity="one">Up to %1$d extra queue</item>
+        <item quantity="other">Up to %1$d extra queues</item>
+    </plurals>
     <string name="widget_today_label">Ring and tomorrow</string>
     <string name="widget_bars_label">Two bars</string>
     <string name="widget_events_label">Ring and events</string>
@@ -101,7 +104,6 @@
     <string name="widget_event_on">Power comes back</string>
     <string name="widget_in">in %1$s</string>
     <string name="widget_tomorrow_short">tomorrow</string>
-    <string name="widget_upcoming">Upcoming changes</string>
     <string name="watch_app_view_title">App view on the watch</string>
     <string name="phone_rings_title">Ring (app and widgets)</string>
     <string name="phone_labels_title">Hour labels (app and widgets, two rings)</string>
@@ -128,4 +130,16 @@
     <string name="widget_unit_state_maybe">Switching</string>
     <string name="widget_unit_state_nodata">No data</string>
     <string name="widget_no_more_changes_short">No more changes</string>
+    <string name="gps_title">Queue by GPS</string>
+    <string name="gps_hint">Find the queue of the house you are at</string>
+    <string name="gps_locating">Finding your position…</string>
+    <string name="gps_denied">Precise location permission was not given, so the queue cannot be found by position.</string>
+    <string name="gps_no_fix">Could not get your position. Go outdoors or switch the location on, then try again.</string>
+    <string name="gps_failed">Could not look the address up. Check the connection and try again.</string>
+    <string name="gps_unsupported">The address %1$s is outside of the places where Wattlo can look a queue up by address (Kyiv, Poltava region). Pick the queue by hand.</string>
+    <string name="gps_not_found">No queue was found for %1$s. Pick the queue by hand.</string>
+    <string name="gps_pick">Which one?</string>
+    <string name="gps_found">Found: %1$s</string>
+    <string name="gps_use_main">Main queue</string>
+    <string name="gps_use_extra">Add as extra</string>
 </resources>

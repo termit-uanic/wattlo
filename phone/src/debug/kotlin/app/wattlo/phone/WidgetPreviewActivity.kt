@@ -1,5 +1,6 @@
 package app.wattlo.phone
 
+import androidx.core.graphics.createBitmap
 import android.app.Activity
 import android.os.Bundle
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -89,6 +90,7 @@ class WidgetPreviewActivity : Activity() {
             Triple("events", EventsWidget::class.java, cells(4) to cells(4)), Triple("horizon", HorizonWidget::class.java, cells(4) to cells(4)),
         )
         val dir = java.io.File(filesDir, "previews").apply { deleteRecursively(); mkdirs() }
+        val drawn = mutableListOf<Pair<java.io.File, android.graphics.Bitmap>>() // drawn here, written on a worker thread
         for ((name, provider, size) in specs) {
             val (w, h) = size
             val pw = (w * d).toInt()
@@ -100,12 +102,15 @@ class WidgetPreviewActivity : Activity() {
                 android.view.View.MeasureSpec.makeMeasureSpec(ph, android.view.View.MeasureSpec.EXACTLY)
             )
             frame.layout(0, 0, pw, ph)
-            val bmp = android.graphics.Bitmap.createBitmap(pw, ph, android.graphics.Bitmap.Config.ARGB_8888)
+            val bmp = createBitmap(pw, ph)
             frame.draw(android.graphics.Canvas(bmp))
-            java.io.File(dir, "${name}_${w}x$h.png").outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            drawn += java.io.File(dir, "${name}_${w}x$h.png") to bmp
         }
-        java.io.File(dir, "done").writeText("ok")
-        finish()
+        kotlin.concurrent.thread {
+            for ((file, bmp) in drawn) file.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            java.io.File(dir, "done").writeText("ok")
+            runOnUiThread { finish() }
+        }
     }
 
     /** The four 1x1 widgets side by side, [w1] x [cell] dp each, [gap] dp apart. */

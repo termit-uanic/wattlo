@@ -1,5 +1,6 @@
 package app.wattlo.phone
 
+import androidx.core.content.edit
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -159,15 +160,15 @@ object Widgets {
         c: Context, id: Int, queue: String?, bg: String, opacity: Int,
         ringsSetting: String = AS_APP, labelsSetting: String = AS_APP,
     ) {
-        prefs(c).edit().putString("q_$id", queue).putString("bg_$id", bg).putInt("a_$id", opacity.coerceIn(0, 100))
-            .putString("r_$id", ringsSetting).putString("l_$id", labelsSetting).apply()
+        prefs(c).edit {
+            putString("q_$id", queue).putString("bg_$id", bg).putInt("a_$id", opacity.coerceIn(0, 100))
+                .putString("r_$id", ringsSetting).putString("l_$id", labelsSetting)
+        }
     }
 
     /** Widgets that were removed from the home screen: their settings are not needed any more. */
     fun forget(c: Context, ids: IntArray) {
-        val e = prefs(c).edit()
-        for (id in ids) e.remove("q_$id").remove("bg_$id").remove("a_$id").remove("r_$id").remove("l_$id")
-        e.apply()
+        prefs(c).edit { for (id in ids) remove("q_$id").remove("bg_$id").remove("a_$id").remove("r_$id").remove("l_$id") }
     }
 
     private val providers = listOf(

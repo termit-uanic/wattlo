@@ -1,0 +1,186 @@
+package app.wattlo
+
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
+
+/**
+ * Finds the queue of a house by its address: street + house number -> the operator's own address search.
+ * Used once, when the user asks for "queue by GPS" (the phone turns the position into an address first).
+ * Supported: YASNO (Kyiv) and POE (Poltava region). Nothing is stored and nothing goes
+ * to the project's servers: the phone asks the operators' public services directly.
+ */
+object AddressQueue {
+    /** The address of the user as the system geocoder returned it. */
+    class Address(val adminArea: String?, val locality: String?, val street: String, val house: String)
+
+    /** One result: the [queue] of [region] for the house found at [address] (as the operator names it). */
+    data class Hit(val region: Region, val queue: String, val address: String)
+
+    private const val YASNO = "https://app.yasno.ua/api/blackout-service/public/shutdowns/addresses/v2"
+    private const val POE = "https://www.poe.pl.ua/customs/"
+
+    /** The POE offices (id of the filial in its search form); the main one of the city of Poltava goes first. */
+    private val POE_FILIALS = listOf(
+        123, 131, 102, 103, 104, 112, 105, 106, 108, 109, 110, 111, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 124, 125, 126, 127, 128, 129,
+    )
+
+    /** Regions of the app whose operators have an address search and that cover [a]; empty: the place is not supported. */
+    fun regionsFor(a: Address): List<Region> {
+        val admin = a.adminArea.orEmpty().lowercase()
+        val city = a.locality.orEmpty().lowercase()
+        return when {
+            city == "київ" || (admin.contains("київ") && !admin.contains("област")) -> listOf(Region.KYIV)
+            // Dnipro: YASNO lists the streets and the houses, but answers 404 to the queue of every house (checked 2026-12-17)
+            admin.contains("полтавськ") -> listOf(Region.POLTAVA)
+            else -> emptyList()
+        }
+    }
+
+    /** Blocking (network): all the queues found for [a], without duplicates. Throws on a network failure. */
+    fun lookup(a: Address): List<Hit> {
+        val hits = LinkedHashMap<Pair<Region, String>, Hit>()
+        for (region in regionsFor(a)) {
+            val found = if (region == Region.POLTAVA) poe(a) else yasno(region, a)
+            for (h in found) hits.putIfAbsent(h.region to h.queue, h)
+        }
+        return hits.values.toList()
+    }
+
+    // ---------------------------------------------------------------- YASNO
+
+    private fun yasno(region: Region, a: Address): List<Hit> {
+        val (regionId, dsoId) = region.yasno ?: return emptyList()
+        val core = streetCore(a.street)
+        if (core.length < 2) return emptyList()
+        val base = YASNO
+        val q = "regionId=$regionId&dsoId=$dsoId"
+        val streets = array(Http.request("$base/streets?$q&query=${enc(core)}"))
+        // streets of one name are many (every village of the region has its "вул. Центральна"): only the house number tells them apart
+        val candidates = pickStreets(streets.objects().map { it.getLong("id") to it.getString("value") }, a.street).take(MAX_CANDIDATES)
+        return inParallel(candidates) { s -> orNotFound {
+            val houses = array(Http.request("$base/houses?$q&streetId=${s.first}&query=${enc(a.house)}")).objects()
+                .map { it.getLong("id") to it.getString("value") }
+            val house = houses.firstOrNull { sameHouse(it.second, a.house) } ?: return@inParallel null
+            val g = JSONObject(Http.request("$base/group?$q&streetId=${s.first}&houseId=${house.first}"))
+            val queue = "${g.optInt("group", -1)}.${g.optInt("subgroup", -1)}"
+            if (Extra.isValid(Extra.id(region, queue))) Hit(region, queue, "${s.second}, ${house.second}") else null
+        } }
+    }
+
+    private const val MAX_CANDIDATES = 40
+
+    /** The operator answers 404 for a house that is in no queue: that candidate has no result, it is not a failure. */
+    private inline fun <R : Any> orNotFound(block: () -> R?): R? =
+        try { block() } catch (e: IllegalStateException) { if (e.message == "HTTP 404") null else throw e }
+
+    /** [block] for every item on a few threads; the results that are not null, in the order of [items]. */
+    private fun <T, R : Any> inParallel(items: List<T>, block: (T) -> R?): List<R> {
+        val pool = Executors.newFixedThreadPool(6)
+        try {
+            return pool.invokeAll(items.map { Callable { block(it) } }).mapNotNull { it.get() }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    // ---------------------------------------------------------------- POE
+
+    private fun poe(a: Address): List<Hit> {
+        val city = a.locality?.trim().orEmpty()
+        if (city.isEmpty()) return emptyList()
+        // the city of Poltava is in its own filial; for another place every filial is asked (in parallel) which has it
+        val order = if (city == "Полтава") POE_FILIALS.take(1) else POE_FILIALS
+        val pool = Executors.newFixedThreadPool(6)
+        try {
+            val found = pool.invokeAll(order.map { f ->
+                Callable { runCatching { poeCity(f, city)?.let { f to it } }.getOrNull() }
+            }).mapNotNull { it.get() }.firstOrNull() ?: return emptyList()
+            val (filial, cityRow) = found
+            val streets = poePost("street", filial, cityRow.first, "").objects()
+                .map { it.getLong("instance_id") to it.getString("instance_name").trim() }
+            return inParallel(pickStreets(streets, a.street).take(MAX_CANDIDATES)) { s -> orNotFound {
+                val houses = poePost("building", filial, cityRow.first, s.first.toString()).objects()
+                    .map { it.getString("instance_name").trim() }
+                val house = houses.firstOrNull { sameHouse(it, a.house) } ?: return@inParallel null
+                val body = "disconn=" + enc(
+                    JSONObject().put("cityid", cityRow.first).put("streerid", s.first).put("house", house).toString()
+                )
+                val r = JSONArray(Http.request(POE + "disconnectinforesult-cabinet.php", body)).optJSONObject(0) ?: return@inParallel null
+                val queue = "${r.optString("gp_qnum_1")}.${r.optString("gp_qnum_2")}"
+                if (Extra.isValid(Extra.id(Region.POLTAVA, queue))) Hit(Region.POLTAVA, queue, "${s.second}, $house") else null
+            } }
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    /** The row of the place called [city] in the filial (id, name), or null. */
+    private fun poeCity(filial: Int, city: String): Pair<Long, String>? =
+        poePost("city", filial, null, "").objects()
+            .map { it.getLong("instance_id") to it.getString("instance_name").trim() }
+            .firstOrNull { norm(it.second.substringAfter(' ')) == norm(city) }
+
+    private fun poePost(type: String, filial: Int, city: Long?, street: String): JSONArray {
+        val json = JSONObject().put("operation_type", type).put("filial_id", filial.toString())
+            .put("city_id", city?.toString() ?: "").put("street_id", street)
+        return array(Http.request(POE + "search-disconnection-cabinet.php", "disconn=" + enc(json.toString())))
+    }
+
+    // ---------------------------------------------------------------- matching
+
+    private val STREET_WORDS = setOf(
+        "вулиця", "вул", "проспект", "просп", "пр-т", "пр", "бульвар", "бул", "провулок", "пров", "площа", "пл", "майдан",
+        "набережна", "наб", "узвіз", "шосе", "алея", "тупик", "проїзд", "лінія", "дорога",
+    )
+
+    /** Lower case, one kind of apostrophe, no yo/ge letters variants, Latin look-alikes in Cyrillic: for comparing names. */
+    fun norm(s: String): String {
+        val sb = StringBuilder()
+        for (c in s.lowercase()) sb.append(
+            when (c) {
+                '’', 'ʼ', '`', '\'' -> '\''
+                'ё' -> 'е'
+                'ґ' -> 'г'
+                'a' -> 'а'
+                'b' -> 'в'
+                'c' -> 'с'
+                'e' -> 'е'
+                'h' -> 'н'
+                'i' -> 'і'
+                'k' -> 'к'
+                'm' -> 'м'
+                'o' -> 'о'
+                'p' -> 'р'
+                't' -> 'т'
+                'x' -> 'х'
+                else -> c
+            }
+        )
+        return sb.toString().trim()
+    }
+
+    /** The name of a street without its kind ("вулиця Хрещатик" and "вул. Хрещатик" -> "хрещатик"). */
+    fun streetCore(street: String): String =
+        norm(street).split(Regex("[\\s.,]+")).filter { it.isNotEmpty() && it !in STREET_WORDS }.joinToString(" ")
+
+    /** The candidates (id, name) whose name is the street (exact core first, then the ones that contain it). */
+    fun pickStreets(all: List<Pair<Long, String>>, street: String): List<Pair<Long, String>> {
+        val core = streetCore(street)
+        // "Дмитра Яворницького" and "Яворницького Дмитра" are one street: the words are compared without their order
+        val words = core.split(' ').sorted()
+        val (exact, rest) = all.partition { streetCore(it.second).split(' ').sorted() == words }
+        return exact.ifEmpty { rest.filter { streetCore(it.second).contains(core) } }
+    }
+
+    /** "15А", "15 а" and "15а" are one house; the Latin and the Cyrillic letters of the sites are mixed. */
+    fun sameHouse(a: String, b: String): Boolean = house(a) == house(b)
+
+    private fun house(s: String) = norm(s).replace(Regex("[\\s-]+"), "")
+
+    private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+    private fun array(s: String) = JSONArray(s)
+    private fun JSONArray.objects(): List<JSONObject> = (0 until length()).map { getJSONObject(it) }
+}

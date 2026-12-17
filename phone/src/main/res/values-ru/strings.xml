@@ -93,7 +93,12 @@
     <string name="queues_extra_add">Добавить очередь…</string>
     <string name="queues_extra_remove">Удалить «%1$s»?</string>
     <string name="queues_extra_remove_button">Удалить</string>
-    <string name="queues_extra_max">Можно добавить до %1$d дополнительных очередей</string>
+    <plurals name="queues_extra_max">
+        <item quantity="one">Можно добавить до %1$d дополнительной очереди</item>
+        <item quantity="few">Можно добавить до %1$d дополнительных очередей</item>
+        <item quantity="many">Можно добавить до %1$d дополнительных очередей</item>
+        <item quantity="other">Можно добавить до %1$d дополнительной очереди</item>
+    </plurals>
     <string name="widget_today_label">Кольцо и завтра</string>
     <string name="widget_bars_label">Две полосы</string>
     <string name="widget_events_label">Кольцо и события</string>
@@ -101,7 +106,6 @@
     <string name="widget_event_on">Свет вернётся</string>
     <string name="widget_in">через %1$s</string>
     <string name="widget_tomorrow_short">завтра</string>
-    <string name="widget_upcoming">Ближайшие изменения</string>
     <string name="watch_app_view_title">Вид графика на часах (приложение)</string>
     <string name="phone_rings_title">Кольцо (приложение и виджеты)</string>
     <string name="phone_labels_title">Подписи часов (приложение и виджеты, два кольца)</string>
@@ -128,4 +132,16 @@
     <string name="widget_unit_state_maybe">Возможно</string>
     <string name="widget_unit_state_nodata">Нет данных</string>
     <string name="widget_no_more_changes_short">Без изменений</string>
+    <string name="gps_title">Очередь по GPS</string>
+    <string name="gps_hint">Определить очередь дома, где вы находитесь</string>
+    <string name="gps_locating">Определяю местоположение…</string>
+    <string name="gps_denied">Нет разрешения на точную геопозицию, поэтому очередь по местоположению определить нельзя.</string>
+    <string name="gps_no_fix">Не удалось определить местоположение. Выйдите на улицу или включите геолокацию и повторите.</string>
+    <string name="gps_failed">Не удалось найти адрес. Проверьте соединение и повторите.</string>
+    <string name="gps_unsupported">Адрес %1$s вне мест, где Wattlo умеет искать очередь по адресу (Киев, Полтавская область). Выберите очередь вручную.</string>
+    <string name="gps_not_found">Для адреса %1$s очередь не найдена. Выберите очередь вручную.</string>
+    <string name="gps_pick">Какая именно?</string>
+    <string name="gps_found">Найдено: %1$s</string>
+    <string name="gps_use_main">Основная</string>
+    <string name="gps_use_extra">Добавить дополнительной</string>
 </resources>

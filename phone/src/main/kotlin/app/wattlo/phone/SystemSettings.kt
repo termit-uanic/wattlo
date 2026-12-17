@@ -1,5 +1,7 @@
 package app.wattlo.phone
 
+import androidx.core.net.toUri
+import androidx.core.content.edit
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
@@ -20,7 +22,7 @@ fun Activity.askNotificationPermission() {
     val prefs = getSharedPreferences("notify", android.content.Context.MODE_PRIVATE)
     val askedBefore = prefs.getBoolean("asked", false)
     if (!granted && (!askedBefore || shouldShowRequestPermissionRationale(perm))) {
-        prefs.edit().putBoolean("asked", true).apply()
+        prefs.edit { putBoolean("asked", true) }
         requestPermissions(arrayOf(perm), 1)
     } else {
         runCatching {
@@ -35,7 +37,7 @@ fun Activity.askNotificationPermission() {
 /** The page where the user allows exact alarms for the app (Android 12+), or else the app's own page. */
 fun Activity.openExactAlarms() {
     if (android.os.Build.VERSION.SDK_INT < 31) return
-    val intent = Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName"))
+    val intent = Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, "package:$packageName".toUri())
     if (!tryStart(intent)) openAppDetails()
 }
 
@@ -54,7 +56,7 @@ fun Activity.openBattery() {
 
 fun Activity.openAppDetails() {
     tryStart(
-        Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName".toUri())
     )
 }
 

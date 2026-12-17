@@ -93,7 +93,12 @@
     <string name="queues_extra_add">Додати чергу…</string>
     <string name="queues_extra_remove">Видалити «%1$s»?</string>
     <string name="queues_extra_remove_button">Видалити</string>
-    <string name="queues_extra_max">Можна додати до %1$d додаткових черг</string>
+    <plurals name="queues_extra_max">
+        <item quantity="one">Можна додати до %1$d додаткової черги</item>
+        <item quantity="few">Можна додати до %1$d додаткових черг</item>
+        <item quantity="many">Можна додати до %1$d додаткових черг</item>
+        <item quantity="other">Можна додати до %1$d додаткової черги</item>
+    </plurals>
     <string name="widget_today_label">Кільце і завтра</string>
     <string name="widget_bars_label">Дві смуги</string>
     <string name="widget_events_label">Кільце і події</string>
@@ -101,7 +106,6 @@
     <string name="widget_event_on">Світло з’явиться</string>
     <string name="widget_in">через %1$s</string>
     <string name="widget_tomorrow_short">завтра</string>
-    <string name="widget_upcoming">Найближчі зміни</string>
     <string name="watch_app_view_title">Вигляд графіка на годиннику (застосунок)</string>
     <string name="phone_rings_title">Кільце (застосунок і віджети)</string>
     <string name="phone_labels_title">Підписи годин (застосунок і віджети, два кільця)</string>
@@ -128,4 +132,16 @@
     <string name="widget_unit_state_maybe">Можливо</string>
     <string name="widget_unit_state_nodata">Без даних</string>
     <string name="widget_no_more_changes_short">Більше змін нема</string>
+    <string name="gps_title">Черга за GPS</string>
+    <string name="gps_hint">Визначити чергу будинку, де ви перебуваєте</string>
+    <string name="gps_locating">Визначаю місцезнаходження…</string>
+    <string name="gps_denied">Немає дозволу на точну геопозицію, тому чергу за місцезнаходженням визначити не можна.</string>
+    <string name="gps_no_fix">Не вдалося визначити місцезнаходження. Вийдіть на вулицю або увімкніть геолокацію та повторіть.</string>
+    <string name="gps_failed">Не вдалося знайти адресу. Перевірте з’єднання та повторіть.</string>
+    <string name="gps_unsupported">Адреса %1$s поза місцями, де Wattlo вміє шукати чергу за адресою (Київ, Полтавська область). Оберіть чергу вручну.</string>
+    <string name="gps_not_found">Для адреси %1$s чергу не знайдено. Оберіть чергу вручну.</string>
+    <string name="gps_pick">Яка саме?</string>
+    <string name="gps_found">Знайдено: %1$s</string>
+    <string name="gps_use_main">Основна</string>
+    <string name="gps_use_extra">Додати додатковою</string>
 </resources>

@@ -1,5 +1,9 @@
 package app.wattlo
 
+import androidx.core.view.isNotEmpty
+import androidx.core.view.isVisible
+import androidx.core.net.toUri
+import androidx.core.content.edit
 import app.wattlo.core.R
 import app.wattlo.Ribbon
 import app.wattlo.RibbonData
@@ -295,7 +299,7 @@ class MainActivity : Activity() {
         val prefs = getSharedPreferences("notify", MODE_PRIVATE)
         val askedBefore = prefs.getBoolean("asked", false)
         if (!granted && (!askedBefore || shouldShowRequestPermissionRationale(perm))) {
-            prefs.edit().putBoolean("asked", true).apply()
+            prefs.edit { putBoolean("asked", true) }
             requestPermissions(arrayOf(perm), 1)
         } else {
             runCatching {
@@ -481,7 +485,7 @@ class MainActivity : Activity() {
             override fun onLayoutChange(v: View?, l: Int, t: Int, r: Int, b: Int, ol: Int, ot: Int, or: Int, ob: Int) {
                 content.removeOnLayoutChangeListener(this)
                 // an anchor that is no longer shown (a row that was hidden) cannot hold the position
-                if (anchor.visibility == View.VISIBLE) scroll.scrollTo(0, y + topInContent(anchor, content) - before)
+                if (anchor.isVisible) scroll.scrollTo(0, y + topInContent(anchor, content) - before)
             }
         }
         content.addOnLayoutChangeListener(onLayout)
@@ -608,7 +612,7 @@ class MainActivity : Activity() {
         pushRow.sw.isChecked = Settings.pushEnabled(this)
 
         settingsBtn.text = getString(
-            if (settingsBox.visibility == View.VISIBLE) R.string.settings_expanded else R.string.settings_collapsed,
+            if (settingsBox.isVisible) R.string.settings_expanded else R.string.settings_collapsed,
             getString(R.string.settings)
         )
         tileRow.text = getString(
@@ -648,7 +652,7 @@ class MainActivity : Activity() {
     /** The page where the user allows exact alarms for the app, or else the app's own page in the system settings. */
     private fun openExactAlarms() {
         if (android.os.Build.VERSION.SDK_INT < 31) return
-        val uri = android.net.Uri.parse("package:$packageName")
+        val uri = "package:$packageName".toUri()
         val ok = runCatching {
             startActivity(android.content.Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, uri))
         }.isSuccess
@@ -744,7 +748,7 @@ class MainActivity : Activity() {
         )
         if (curSlot >= 0) todayDial = dial
 
-        if (lists.childCount > 0) {
+        if (lists.isNotEmpty()) {
             lists.addView(View(this).apply { setBackgroundColor(Palette.CARD) },
                 LinearLayout.LayoutParams(MATCH_PARENT, dp(2f).toInt()).apply {
                     topMargin = dp(18f).toInt()

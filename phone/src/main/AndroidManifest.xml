@@ -12,6 +12,11 @@
          leave them out, Google Play asks to explain every foreground service type. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
 
+    <!-- one position fix when the user taps "Queue by GPS" (foreground only): the queue of the house is looked up by its address -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.location" android:required="false" />
+
     <application
         android:name=".PhoneApp"
         android:allowBackup="false"
@@ -40,8 +45,7 @@
 
         <activity
             android:name=".SetupActivity"
-            android:exported="false"
-            android:label="@string/app_name" />
+            android:exported="false" />
 
         <activity
             android:name=".LicensesActivity"

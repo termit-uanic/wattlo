@@ -1,5 +1,7 @@
 package app.wattlo.phone
 
+import androidx.core.view.isEmpty
+import androidx.core.content.edit
 import android.app.Activity
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -73,6 +75,8 @@ class QueuesActivity : Activity() {
         handler.removeCallbacks(tick)
     }
 
+    // Android 13+ delivers the back gesture to the callback of onBack(); this override is for Android 12 and older (minSdk 26)
+    @android.annotation.SuppressLint("GestureBackNavigation")
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() = openTab(Tab.NOW)
 
@@ -81,7 +85,7 @@ class QueuesActivity : Activity() {
         val now = ZonedDateTime.now(Schedule.ZONE)
         val main = Settings.queue(this)
         for (q in listOf<String?>(null) + Settings.extraQueues(this)) {
-            list.addView(card(q, q?.let { Extra.queue(it) } ?: main, q == null, now), ui.lp(if (list.childCount == 0) 0f else 10f))
+            list.addView(card(q, q?.let { Extra.queue(it) } ?: main, q == null, now), ui.lp(if (list.isEmpty()) 0f else 10f))
         }
     }
 
@@ -135,7 +139,7 @@ class QueuesActivity : Activity() {
                 })
             }
             setOnClickListener {
-                getSharedPreferences("phone_ui", MODE_PRIVATE).edit().putString("shown", extra).apply()
+                getSharedPreferences("phone_ui", MODE_PRIVATE).edit { putString("shown", extra) }
                 openTab(Tab.NOW)
             }
         }

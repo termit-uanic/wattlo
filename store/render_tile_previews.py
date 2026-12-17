@@ -19,7 +19,7 @@ are static and do not follow the code. A new tile also needs a line in TILES bel
   python3 store/render_tile_previews.py             # only convert the screenshots that are there
   python3 store/render_tile_previews.py --lang uk   # one language
 
-Needs ImageMagick (convert). The watch screenshots are made by store/screenshots.py --only wear (see store/fixtures/README.md).
+Needs ImageMagick (convert, identify). The watch screenshots are made by store/screenshots.py --only wear (see store/fixtures/README.md).
 """
 import argparse
 import os
@@ -28,13 +28,23 @@ import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 RES = os.path.join(os.path.dirname(ROOT), 'wear', 'src', 'main', 'res')
-SIZE = 360  # px: the tile screenshots are 480 px; the list of tiles shows them small
+# px, square. Android lint (TilePreviewImageFormat) wants tile previews of aspect ratio 1:1 and at least 384 x 384 px;
+# the tile screenshots are 480 px, so they are scaled down to exactly the minimum (the list of tiles shows them small)
+MIN_PREVIEW = 384
+SIZE = MIN_PREVIEW
 # the picture name -> the screenshot of that tile (store/screenshots.py: the order of the carousel on the emulator)
 TILES = {'ring': '02-tile-ring', 'radar': '01-tile-radar', 'arc': '03-tile-arc', 'line': '04-tile-line'}
 
 
 def res_dir(lang):
     return os.path.join(RES, 'drawable-nodpi' if lang == 'en' else f'drawable-{lang}-nodpi')
+
+
+def check(path):
+    """A picture that lint would refuse (not square, or smaller than MIN_PREVIEW) is an error here, not later in the build."""
+    w, h = map(int, subprocess.run(['identify', '-format', '%w %h', path], check=True, capture_output=True, text=True).stdout.split())
+    if w != h or w < MIN_PREVIEW:
+        raise SystemExit(f'{os.path.relpath(path, ROOT)} is {w}x{h}: a tile preview must be square and at least {MIN_PREVIEW} px')
 
 
 def convert(lang):
@@ -48,6 +58,7 @@ def convert(lang):
         # opaque 256 colours with dithering (the soft glow of the tile): about four times smaller than 24 bit
         subprocess.run(['convert', src, '-resize', f'{SIZE}x{SIZE}!', '-strip', '-alpha', 'off', '-dither', 'FloydSteinberg',
                         '-colors', '256', '-define', 'png:compression-level=9', 'PNG8:' + target], check=True)
+        check(target)
         print('  ', os.path.relpath(target, os.path.dirname(ROOT)), f'{os.path.getsize(target) // 1024} KB')
 
 

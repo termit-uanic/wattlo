@@ -1,5 +1,6 @@
 package app.wattlo.phone
 
+import androidx.core.graphics.createBitmap
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -25,7 +26,7 @@ object WidgetBar {
     ): Bitmap {
         val tickH = if (ticks) TICKS else 0
         val h = tickH + BAR + 2 * PAD
-        val bmp = Bitmap.createBitmap(width, h, Bitmap.Config.ARGB_8888)
+        val bmp = createBitmap(width, h)
         val cv = Canvas(bmp)
         val w = width.toFloat()
         val slotW = w / Schedule.SLOTS
