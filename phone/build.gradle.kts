@@ -11,7 +11,7 @@ android {
     defaultConfig {
         applicationId = "app.wattlo"
         minSdk = 26
-        targetSdk = 36 // Google Play: Android 16 for new apps and updates
+        targetSdk = 37
         versionCode = rootProject.extra["phoneVersionCode"] as Int
         versionName = rootProject.extra["appVersionName"] as String
     }
