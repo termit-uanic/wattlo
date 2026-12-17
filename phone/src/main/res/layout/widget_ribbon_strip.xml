@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 4x1: the state with the time of the change and the countdown, and the ribbon under it. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -60,6 +60,7 @@
         </LinearLayout>
 
         <ImageView
+            tools:ignore="ContentDescription"
             android:id="@+id/ribbon"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

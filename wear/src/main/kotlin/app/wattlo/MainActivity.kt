@@ -667,6 +667,7 @@ class MainActivity : Activity() {
         if (!QuietHours.enabled(from, to)) getString(R.string.quiet_off)
         else getString(R.string.time_range, hourLabel(from), hourLabel(to))
 
+    @android.annotation.SuppressLint("SetTextI18n") // the parts are localized strings, numbers and separators
     private fun renderHead(st: Schedule.Status?, now: ZonedDateTime, switching: Boolean) {
         head.removeAllViews()
         head.background = null
@@ -800,6 +801,7 @@ class MainActivity : Activity() {
      * The straight ribbon (3 h behind, 12 h ahead; tomorrow outlined in a capsule),
      * the coming changes, and tomorrow as a thin bar of its own (or a note that it is not published yet).
      */
+    @android.annotation.SuppressLint("SetTextI18n") // the parts are localized strings, numbers and separators
     private fun lineBlocks(days: Map<LocalDate, BooleanArray>, maybe: Map<LocalDate, BooleanArray>, now: ZonedDateTime) {
         val yellow = Settings.maybeIsOff(this)
         fun data(t: ZonedDateTime) = RibbonData(Ribbon.watch(days, maybe, yellow, t), RibbonText.describe(this, days, maybe, yellow, t))
@@ -851,6 +853,7 @@ class MainActivity : Activity() {
     }
 
     /** The coming phases of the state one under another, each as tall as it is long: a quick "what next". */
+    @android.annotation.SuppressLint("SetTextI18n") // the parts are localized strings, numbers and separators
     private fun stageBlocks(days: Map<LocalDate, BooleanArray>, now: ZonedDateTime) {
         val phases = DayLine.phases(days, now, 4)
         if (phases.isEmpty()) {

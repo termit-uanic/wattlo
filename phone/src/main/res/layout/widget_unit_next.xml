@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 1x1, C2: the top half in the colour of the state with the time left, the bottom half what comes next and when. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -103,6 +103,7 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
+            tools:ignore="NestedWeights"
             android:autoSizeMaxTextSize="24sp"
             android:autoSizeMinTextSize="10sp"
             android:autoSizeStepGranularity="0.5sp"

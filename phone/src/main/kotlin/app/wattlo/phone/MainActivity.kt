@@ -274,6 +274,7 @@ class MainActivity : Activity() {
         updateFooter()
     }
 
+    @android.annotation.SuppressLint("SetTextI18n") // the parts are localized strings, numbers and separators
     private fun renderHead(st: Schedule.Status?, now: ZonedDateTime, switching: Boolean) {
         head.removeAllViews()
         head.background = null

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 4x4: the ribbon, then the day in words on the left (periods, the over ones dark) and what comes next on the right. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -22,6 +22,7 @@
         <include layout="@layout/widget_header" />
 
         <ImageView
+            tools:ignore="ContentDescription"
             android:id="@+id/ribbon"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -43,7 +44,8 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:orientation="vertical"
-                android:paddingEnd="8dp">
+                android:paddingEnd="8dp"
+                tools:ignore="NestedWeights,RtlSymmetry">
 
                 <TextView
                     android:id="@+id/titleToday"
@@ -60,6 +62,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
                     android:layout_weight="1"
+                    tools:ignore="NestedWeights"
                     android:orientation="vertical" />
             </LinearLayout>
 
@@ -73,7 +76,8 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:orientation="vertical"
-                android:paddingStart="8dp">
+                android:paddingStart="8dp"
+                tools:ignore="RtlSymmetry">
 
                 <TextView
                     android:id="@+id/titleNext"

@@ -302,6 +302,8 @@ object Notify {
  */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, intent: Intent) {
+        // our own alarms have no action; of the system broadcasts only the ones of the manifest filter are meant
+        if (intent.action != null && intent.action !in SYSTEM_ACTIONS) return
         Refresh.ensure(c)
         // After an app update, a reboot or a clock/time zone change nobody asks for a new tile: the system keeps
         // showing the one it cached (the old layout, or a timeline built for the wrong time) until its freshness
@@ -317,5 +319,11 @@ class AlarmReceiver : BroadcastReceiver() {
             if (!late && Notify.stillValid(days, at, off)) Notify.show(c, off, at)
         }
         Notify.schedule(c)
+    }
+
+    private companion object {
+        val SYSTEM_ACTIONS = setOf(
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED,
+        )
     }
 }

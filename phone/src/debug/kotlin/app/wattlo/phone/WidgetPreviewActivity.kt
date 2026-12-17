@@ -18,6 +18,7 @@ import android.widget.TextView
  * store/render_widget_previews.py turns them into the widget pictures of the launcher's list (previewImage).
  */
 class WidgetPreviewActivity : Activity() {
+    @android.annotation.SuppressLint("SetTextI18n") // the parts are localized strings, numbers and separators
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val d = resources.displayMetrics.density
@@ -46,6 +47,7 @@ class WidgetPreviewActivity : Activity() {
      * a Xiaomi 14 Ultra at 1080x2400, 420 dpi (a 1x1 widget is only 61 x 79 dp, the gaps between widgets are 36 dp across and
      * 17 dp down), `--es sizes pixel` the Pixel launcher (82 x 105 dp). The `part` extra (0..3) picks a group: 3 is the 1x1 row.
      */
+    @android.annotation.SuppressLint("SetTextI18n") // the parts are localized strings, numbers and separators
     private fun sizesPage(kind: String, d: Float) {
         val (tw, th, gx, gy) = if (kind == "xiaomi" || kind == "hyperos") listOf(61, 79, 36, 17) else listOf(82, 105, 7, 12)
         fun h(rows: Int) = rows * th + (rows - 1) * gy

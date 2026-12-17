@@ -1,5 +1,6 @@
 package app.wattlo.phone
 
+import androidx.core.graphics.withSave
 import androidx.core.graphics.withTranslation
 import android.annotation.SuppressLint
 import android.content.Context
@@ -110,48 +111,48 @@ class TimelineView(c: Context, private var columns: List<TimelineColumn>) : View
             canvas.withTranslation(left + dp(8f), top + (bottom - top) / 2 - layout.height / 2) { layout.draw(this) }
             return
         }
-        canvas.save()
-        rect.set(left, top, left + colW, bottom)
-        val clip = android.graphics.Path().apply { addRoundRect(rect, radius, radius, android.graphics.Path.Direction.CW) }
-        canvas.clipPath(clip)
-        // runs of the same role are one block
-        var i = 0
-        while (i < roles.size) {
-            var j = i
-            while (j < roles.size && roles[j] == roles[i]) j++
-            fill.color = when (roles[i]) {
-                DialModel.Role.RED -> Palette.RED
-                DialModel.Role.AMBER -> Palette.AMBER
-                DialModel.Role.GREEN -> Palette.GREEN
-                DialModel.Role.NO_DATA -> Palette.NODATA
-            }
-            canvas.drawRect(left, top + i * slotH, left + colW, top + j * slotH, fill)
-            // the time of every block that is long enough, power and outage alike; in a block that the present line
-            // crosses, the text goes to the longer side so that the line does not run through it
-            val labelSlots = roles[i] != DialModel.Role.NO_DATA && j - i >= 3
-            if (labelSlots) {
-                val cur = col.curSlot
-                val mid = when {
-                    cur in (i + 1) until j -> if (j - cur >= cur - i) (cur + j) / 2f else (i + cur) / 2f
-                    else -> (i + j) / 2f
+        canvas.withSave {
+            rect.set(left, top, left + colW, bottom)
+            val clip = android.graphics.Path().apply { addRoundRect(rect, radius, radius, android.graphics.Path.Direction.CW) }
+            canvas.clipPath(clip)
+            // runs of the same role are one block
+            var i = 0
+            while (i < roles.size) {
+                var j = i
+                while (j < roles.size && roles[j] == roles[i]) j++
+                fill.color = when (roles[i]) {
+                    DialModel.Role.RED -> Palette.RED
+                    DialModel.Role.AMBER -> Palette.AMBER
+                    DialModel.Role.GREEN -> Palette.GREEN
+                    DialModel.Role.NO_DATA -> Palette.NODATA
                 }
-                val room = if (cur in (i + 1) until j) maxOf(j - cur, cur - i) else j - i
-                if (room >= 3) {
-                    label.textAlign = Paint.Align.CENTER
-                    label.typeface = Typeface.DEFAULT_BOLD
-                    label.textSize = sp(12f)
-                    label.color = if (roles[i] == DialModel.Role.GREEN) 0xFF0B2A14.toInt() else 0xFF2A0507.toInt()
-                    val text = Schedule.slotTime(i) + "–" + (if (j == Schedule.SLOTS) "24:00" else Schedule.slotTime(j))
-                    canvas.drawText(text, left + colW / 2, top + mid * slotH - (label.fontMetrics.ascent + label.fontMetrics.descent) / 2, label)
+                canvas.drawRect(left, top + i * slotH, left + colW, top + j * slotH, fill)
+                // the time of every block that is long enough, power and outage alike; in a block that the present line
+                // crosses, the text goes to the longer side so that the line does not run through it
+                val labelSlots = roles[i] != DialModel.Role.NO_DATA && j - i >= 3
+                if (labelSlots) {
+                    val cur = col.curSlot
+                    val mid = when {
+                        cur in (i + 1) until j -> if (j - cur >= cur - i) (cur + j) / 2f else (i + cur) / 2f
+                        else -> (i + j) / 2f
+                    }
+                    val room = if (cur in (i + 1) until j) maxOf(j - cur, cur - i) else j - i
+                    if (room >= 3) {
+                        label.textAlign = Paint.Align.CENTER
+                        label.typeface = Typeface.DEFAULT_BOLD
+                        label.textSize = sp(12f)
+                        label.color = if (roles[i] == DialModel.Role.GREEN) 0xFF0B2A14.toInt() else 0xFF2A0507.toInt()
+                        val text = Schedule.slotTime(i) + "–" + (if (j == Schedule.SLOTS) "24:00" else Schedule.slotTime(j))
+                        canvas.drawText(text, left + colW / 2, top + mid * slotH - (label.fontMetrics.ascent + label.fontMetrics.descent) / 2, label)
+                    }
                 }
+                i = j
             }
-            i = j
+            if (col.curSlot >= 0) {
+                fill.color = 0x88000000.toInt()
+                canvas.drawRect(left, top, left + colW, top + col.curSlot * slotH, fill)
+            }
         }
-        if (col.curSlot >= 0) {
-            fill.color = 0x88000000.toInt()
-            canvas.drawRect(left, top, left + colW, top + col.curSlot * slotH, fill)
-        }
-        canvas.restore()
         if (col.nowMinute >= 0) {
             val y = top + col.nowMinute / 30f * slotH
             fill.color = Palette.WHITE

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- 2x2: the radar ring (now at the top) with the state, the countdown and what comes next in its middle. -->
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:tools="http://schemas.android.com/tools" xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent">
@@ -14,6 +14,7 @@
         android:src="@drawable/widget_bg" />
 
     <ImageView
+        tools:ignore="ContentDescription"
         android:id="@+id/radar"
         android:layout_width="match_parent"
         android:layout_height="match_parent"

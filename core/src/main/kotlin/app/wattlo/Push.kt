@@ -67,6 +67,9 @@ object Push {
 }
 
 class PushService : FirebaseMessagingService() {
+    /** Nothing to do: the app only subscribes to topics, and Firebase moves them to the new token by itself. */
+    override fun onNewToken(token: String) = Unit
+
     override fun onMessageReceived(message: RemoteMessage) {
         Push.onMessage(applicationContext, message.data["region"], message.data["queue"], message.data["updatedAt"])
     }

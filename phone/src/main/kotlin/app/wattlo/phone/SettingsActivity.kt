@@ -321,6 +321,7 @@ class SettingsActivity : Activity() {
     }
 
     /** Short names of the queues, the main one included ("home", "parents"): shown next to the queue on the screens and widgets. */
+    @android.annotation.SuppressLint("SetTextI18n") // the parts are localized strings, numbers and separators
     private fun pickQueueLabels() {
         val mainId = Extra.id(Settings.region(this), Settings.queue(this))
         val extras = listOf(mainId) + Settings.extraQueues(this)
