@@ -13,11 +13,16 @@ import java.util.concurrent.Executors
  * to the project's servers: the phone asks the operators' public services directly.
  */
 object AddressQueue {
-    /** The address of the user as the system geocoder returned it. */
-    class Address(val adminArea: String?, val locality: String?, val street: String, val house: String)
+    /** The address of the user as the system geocoder returned it ([district]: its part of the city, if it names one). */
+    class Address(
+        val adminArea: String?, val locality: String?, val street: String, val house: String, val district: String? = null,
+    )
 
-    /** One result: the [queue] of [region] for the house found at [address] (as the operator names it). */
-    data class Hit(val region: Region, val queue: String, val address: String)
+    /**
+     * One result: the [queue] of [region] for the house found at [address] (as the operator names it).
+     * [nearby]: the operator's name of the street names the district where the user stands.
+     */
+    data class Hit(val region: Region, val queue: String, val address: String, val nearby: Boolean = false)
 
     private const val YASNO = "https://app.yasno.ua/api/blackout-service/public/shutdowns/addresses/v2"
     private const val POE = "https://www.poe.pl.ua/customs/"
@@ -46,7 +51,10 @@ object AddressQueue {
             val found = if (region == Region.POLTAVA) poe(a) else yasno(region, a)
             for (h in found) hits.putIfAbsent(h.region to h.queue, h)
         }
-        return hits.values.toList()
+        // the operator tells same-named streets of the city apart by the district ("вул. Садова (Осокорки)"): when one of
+        // them is the district of the user, the others are not the answer
+        val all = hits.values.toList()
+        return all.filter { it.nearby }.ifEmpty { all }
     }
 
     // ---------------------------------------------------------------- YASNO
@@ -57,20 +65,32 @@ object AddressQueue {
         if (core.length < 2) return emptyList()
         val base = YASNO
         val q = "regionId=$regionId&dsoId=$dsoId"
-        val streets = array(Http.request("$base/streets?$q&query=${enc(core)}"))
-        // streets of one name are many (every village of the region has its "вул. Центральна"): only the house number tells them apart
-        val candidates = pickStreets(streets.objects().map { it.getLong("id") to it.getString("value") }, a.street).take(MAX_CANDIDATES)
+        // The search finds a text inside the whole name and answers at most 20 names, and a street has many names there
+        // ("вул. Садова", "вул. Садова (Осокорки)", "вул. Садова 4, Осокорки"): several searches, to get past the limit
+        val queries = mutableListOf(core, "$core (", "$core ${a.house}")
+        val first = array(Http.request("$base/streets?$q&query=${enc(core)}")).objects()
+        if (first.size >= YASNO_LIMIT) core.split(' ').maxByOrNull { it.length }?.takeIf { it != core }?.let { queries += it }
+        val found = LinkedHashMap<Long, String>()
+        for (s in first) found[s.getLong("id")] = s.getString("value")
+        for (extra in queries.drop(1)) {
+            runCatching { array(Http.request("$base/streets?$q&query=${enc(extra)}")).objects() }.getOrNull()
+                ?.forEach { found.putIfAbsent(it.getLong("id"), it.getString("value")) }
+        }
+        val candidates = pickStreets(found.map { it.key to it.value }, a.street, a.house).take(MAX_CANDIDATES)
         return inParallel(candidates) { s -> orNotFound {
             val houses = array(Http.request("$base/houses?$q&streetId=${s.first}&query=${enc(a.house)}")).objects()
                 .map { it.getLong("id") to it.getString("value") }
             val house = houses.firstOrNull { sameHouse(it.second, a.house) } ?: return@inParallel null
             val g = JSONObject(Http.request("$base/group?$q&streetId=${s.first}&houseId=${house.first}"))
             val queue = "${g.optInt("group", -1)}.${g.optInt("subgroup", -1)}"
-            if (Extra.isValid(Extra.id(region, queue))) Hit(region, queue, "${s.second}, ${house.second}") else null
+            if (Extra.isValid(Extra.id(region, queue))) Hit(region, queue, "${s.second}, ${house.second}", inDistrict(s.second, a.district)) else null
         } }
     }
 
     private const val MAX_CANDIDATES = 40
+
+    /** How many street names the YASNO search answers at most. */
+    private const val YASNO_LIMIT = 20
 
     /** The operator answers 404 for a house that is in no queue: that candidate has no result, it is not a failure. */
     private inline fun <R : Any> orNotFound(block: () -> R?): R? =
@@ -166,13 +186,41 @@ object AddressQueue {
     fun streetCore(street: String): String =
         norm(street).split(Regex("[\\s.,]+")).filter { it.isNotEmpty() && it !in STREET_WORDS }.joinToString(" ")
 
-    /** The candidates (id, name) whose name is the street (exact core first, then the ones that contain it). */
-    fun pickStreets(all: List<Pair<Long, String>>, street: String): List<Pair<Long, String>> {
+    /**
+     * A street name of an operator: the street itself and what stands next to it, the district ("вул. Садова (Осокорки)",
+     * "вул. Садова 4, Осокорки", "Дніпровський,вул. Центральна").
+     */
+    class StreetName(val street: String, val hints: List<String>)
+
+    fun parseStreet(value: String): StreetName {
+        val hints = Regex("\\(([^)]*)\\)").findAll(value).map { it.groupValues[1].trim() }.filter { it.isNotEmpty() }.toMutableList()
+        val parts = value.replace(Regex("\\([^)]*\\)"), " ").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+        // the part with the kind of the street is the street, the rest are places
+        val main = parts.firstOrNull { p -> norm(p).split(Regex("[\\s.]+")).any { it in STREET_WORDS } } ?: parts.firstOrNull().orEmpty()
+        parts.filter { it != main }.forEach { hints += it }
+        return StreetName(main, hints)
+    }
+
+    /** Whether the operator's name of a street names [district] (a part of the city as the geocoder says it). */
+    fun inDistrict(value: String, district: String?): Boolean {
+        val d = norm(district.orEmpty()).removeSuffix(" район").trim()
+        if (d.length < 4) return false
+        return parseStreet(value).hints.any { h -> norm(h).removeSuffix(" район").trim().let { it.length >= 4 && (it.contains(d) || d.contains(it)) } }
+    }
+
+    /**
+     * The candidates (id, name) whose name is the street (exact core first, then the ones that contain it).
+     * The district next to the name does not matter here, and a name with the [house] after it ("вул. Садова 4") is the
+     * street too: the operators keep such names for the houses of a street that is split up.
+     */
+    fun pickStreets(all: List<Pair<Long, String>>, street: String, house: String? = null): List<Pair<Long, String>> {
         val core = streetCore(street)
         // "Дмитра Яворницького" and "Яворницького Дмитра" are one street: the words are compared without their order
         val words = core.split(' ').sorted()
-        val (exact, rest) = all.partition { streetCore(it.second).split(' ').sorted() == words }
-        return exact.ifEmpty { rest.filter { streetCore(it.second).contains(core) } }
+        val withHouse = house?.let { (core.split(' ') + norm(it).replace(Regex("[\\s-]+"), "")).sorted() }
+        fun key(name: String) = streetCore(parseStreet(name).street).split(' ').sorted()
+        val (exact, rest) = all.partition { key(it.second) == words || (withHouse != null && key(it.second) == withHouse) }
+        return exact.ifEmpty { rest.filter { streetCore(parseStreet(it.second).street).contains(core) } }
     }
 
     /** "15А", "15 а" and "15а" are one house; the Latin and the Cyrillic letters of the sites are mixed. */

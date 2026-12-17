@@ -67,7 +67,7 @@ class GpsQueue(private val a: Activity, private val onPick: (Region, String, Boo
         val house = addr.subThoroughfare.orEmpty()
         val place = listOfNotNull(addr.locality ?: addr.subAdminArea, addr.adminArea).distinct().joinToString(", ")
         val where = listOf(listOf(street, house).filter { it.isNotEmpty() }.joinToString(", "), place).filter { it.isNotEmpty() }.joinToString(" · ")
-        val address = AddressQueue.Address(addr.adminArea, addr.locality, street, house)
+        val address = AddressQueue.Address(addr.adminArea, addr.locality, street, house, addr.subLocality)
         if (AddressQueue.regionsFor(address).isEmpty()) return Found(where, false, emptyList())
         if (street.isEmpty() || house.isEmpty()) return Found(where, true, emptyList())
         return Found(where, true, AddressQueue.lookup(address))
