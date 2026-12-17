@@ -9,7 +9,7 @@ android {
     defaultConfig {
         applicationId = "app.wattlo"
         minSdk = 30
-        targetSdk = 35 // Google Play: Android 15 for Wear OS apps
+        targetSdk = 37
         versionCode = rootProject.extra["watchVersionCode"] as Int
         versionName = rootProject.extra["appVersionName"] as String
     }
