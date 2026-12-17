@@ -293,6 +293,7 @@ class MainActivity : Activity() {
      */
     private fun askNotificationPermission() {
         if (Notify.enabled(this)) return
+        @android.annotation.SuppressLint("InlinedApi") // a String constant: inlined at compile time, so reading it is safe below API 33
         val perm = android.Manifest.permission.POST_NOTIFICATIONS
         val granted = android.os.Build.VERSION.SDK_INT < 33 ||
             checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED
