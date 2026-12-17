@@ -197,7 +197,10 @@ object Http {
         try {
             conn.connectTimeout = 15_000
             conn.readTimeout = 20_000
-            conn.setRequestProperty("User-Agent", "Wattlo/1.0 (Wear OS and Android app; +https://github.com/termit-uanic/wattlo)")
+            // the Zhytomyr form answers a client with a link in its name as if no district was picked: it gets the name without it
+            val agent = if (conn.url.host.endsWith("ztoe.com.ua")) "Wattlo/1.0 (Wear OS and Android app)"
+                else "Wattlo/1.0 (Wear OS and Android app; +https://github.com/termit-uanic/wattlo)"
+            conn.setRequestProperty("User-Agent", agent)
             conn.setRequestProperty("Accept-Language", "uk")
             if (form != null) {
                 conn.requestMethod = "POST"
@@ -209,7 +212,10 @@ object Http {
             val code = conn.responseCode
             if (code == 403 || code == 503) throw FetchError(R.string.err_blocked, code)
             if (code != 200) error("HTTP $code")
-            val html = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            // UTF-8 unless the site says otherwise (the Zhytomyr one sends windows-1251)
+            val charset = conn.contentType?.substringAfter("charset=", "")?.trim()?.trim('"')?.takeIf { it.isNotEmpty() }
+                ?.let { runCatching { java.nio.charset.Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
+            val html = conn.inputStream.bufferedReader(charset).use { it.readText() }
             if ("Just a moment" in html) throw FetchError(R.string.err_browser_check)
             return html
         } finally {

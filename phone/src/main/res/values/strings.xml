@@ -136,7 +136,7 @@
     <string name="gps_denied">Precise location permission was not given, so the queue cannot be found by position.</string>
     <string name="gps_no_fix">Could not get your position. Go outdoors or switch the location on, then try again.</string>
     <string name="gps_failed">Could not look the address up. Check the connection and try again.</string>
-    <string name="gps_unsupported">The address %1$s is outside of the places where Wattlo can look a queue up by address (Kyiv, Poltava region). Pick the queue by hand.</string>
+    <string name="gps_unsupported">The address %1$s is outside of the places where Wattlo can look a queue up by address (Kyiv, Poltava and Zhytomyr regions). Pick the queue by hand.</string>
     <string name="gps_not_found">No queue was found for %1$s. Pick the queue by hand.</string>
     <string name="gps_pick">Which one?</string>
     <string name="gps_found">Found: %1$s</string>

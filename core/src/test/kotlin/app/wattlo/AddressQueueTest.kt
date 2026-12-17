@@ -59,4 +59,30 @@ class AddressQueueTest {
         assertEquals(listOf(1L, 2L), AddressQueue.pickStreets(all, "вулиця Садова", "4").map { it.first })
         assertEquals(listOf(1L), AddressQueue.pickStreets(all, "вулиця Садова").map { it.first })
     }
+
+    @Test fun zhytomyrAnswerGivesTheQueueOfTheHouse() {
+        fun row(houses: String, q: String, s: String, note: String) =
+            "<tr><td>Житомирський</td><td>місто Житомир</td><td>вул. Миру</td><td>$houses</td><td>$q</td><td>$s</td><td>$note</td></tr>"
+        val html = "<p>За Вашим запитом знайдено записів: 3</p><table><tr><td>РЕМ</td><td>Населений пункт</td><td>Назва</td><td>Будинки</td>" +
+            "<td>Черга</td><td>Підчерга</td><td>Примітка</td></tr>" +
+            row("36", "6", "2", "непобутові (юридичні) споживачі") +
+            row("13А, 36, 38", "4", "2", "побутові споживачі") +
+            row("40", "В цей час не вимикається", "В цей час не вимикається", "побутові споживачі") +
+            "</table><h3>Графіки погодинних відключень</h3>"
+        val rows = AddressQueue.ztoeRows(html)
+        assertEquals(3, rows.size)
+        assertEquals("4.2", AddressQueue.ztoeQueue(rows, "36"))
+        assertEquals("4.2", AddressQueue.ztoeQueue(rows, "13 а"))
+        assertEquals(null, AddressQueue.ztoeQueue(rows, "40"))
+        assertEquals(null, AddressQueue.ztoeQueue(rows, "99"))
+    }
+
+    @Test fun zhytomyrFormListsAreRead() {
+        val html = "<select name=\"naspunkt_id\"><option value=\"0\">Оберіть</option><option value=\"18831\">місто Житомир</option></select>"
+        assertEquals(listOf("18831" to "місто Житомир"), AddressQueue.ztoeOptions(html, "naspunkt_id"))
+    }
+
+    @Test fun zhytomyrRegionIsSupported() {
+        assertEquals(listOf(Region.ZHYTOMYR), AddressQueue.regionsFor(AddressQueue.Address("Житомирська область", "Бердичів", "x", "1")))
+    }
 }
