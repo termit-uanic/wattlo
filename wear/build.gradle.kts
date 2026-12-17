@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "app.wattlo"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "app.wattlo"
@@ -49,7 +49,7 @@ dependencies {
     implementation("androidx.wear.protolayout:protolayout:1.4.2")
     implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.3.0")
     // tiles/watchface pull in fragment 1.1.0 and activity 1.0.0, which Google Play flags as outdated SDKs
-    implementation("androidx.fragment:fragment:1.9.1")
+    implementation("androidx.fragment:fragment:1.9.2")
     implementation("androidx.activity:activity:1.13.0")
     implementation("com.google.guava:guava:33.8.0-android")
     testImplementation("junit:junit:4.13.2")

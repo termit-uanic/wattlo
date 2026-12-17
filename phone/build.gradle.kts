@@ -6,7 +6,7 @@ plugins {
 // Wear OS Data Layer needs to pair the two apps later; the code shared by both lives in :core.
 android {
     namespace = "app.wattlo.phone"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "app.wattlo"
@@ -49,7 +49,7 @@ dependencies {
     // opens Google Play on the watch to install the app there (RemoteActivityHelper)
     implementation("androidx.wear:wear-remote-interactions:1.2.0")
     // wear-remote-interactions pulls in fragment 1.1.0 and activity 1.0.0, which Google Play flags as outdated SDKs
-    implementation("androidx.fragment:fragment:1.9.1")
+    implementation("androidx.fragment:fragment:1.9.2")
     implementation("androidx.activity:activity:1.13.0")
     testImplementation("junit:junit:4.13.2")
 }

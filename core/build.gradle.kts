@@ -6,7 +6,7 @@ plugins {
 // the settings, the background refresh, the reminders, the day dial and the strings.
 android {
     namespace = "app.wattlo.core"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         minSdk = 26
