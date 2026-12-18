@@ -79,7 +79,7 @@
     <string name="ago_now">только что</string>
     <string name="ago_fmt">%1$s назад</string>
     <string name="updated_age">Обновлено %1$s (%2$s)</string>
-    <string name="tile_updated_age">обновлено %1$s (%2$s)</string>
+    <string name="tile_updated_age">обновлено %1$s\n(%2$s)</string>
     <string name="never_updated">Ещё не обновлялось</string>
     <string name="notifications_blocked">⚠ уведомления запрещены</string>
     <string name="yellow_as_outage">Жёлтые слоты\nозначают отключение</string>

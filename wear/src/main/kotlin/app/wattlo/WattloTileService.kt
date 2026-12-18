@@ -450,16 +450,19 @@ open class WattloTileService : TileService() {
     }
 
     /**
-     * "updated 7m ago (18:22)": the age is a dynamic expression, so it keeps counting inside a half-hour layout.
-     * Older renderers without support show the static value as of the layout start. The string templates must put the
-     * age first and the clock time second (they do in every language).
+     * "updated 7m ago" with "(18:22)" under it, as two texts: the age is a dynamic expression, so it keeps counting inside a
+     * half-hour layout (older renderers without support show the static value as of the layout start), the clock time is
+     * constant. One text with a line break showed only its first line on the watch. The string template must put the age
+     * first and the clock time on the second line (it does in every language).
      */
     private fun updatedLine(t: ZonedDateTime, now: ZonedDateTime, fetchedMs: Long): LayoutElement {
         val m1 = "\u0001"
         val m2 = "\u0002"
         val clock = hhmm(t)
-        val (pre, rest) = getString(R.string.tile_updated_age, m1, m2).split(m1).let { it[0] to it.getOrElse(1) { "" } }
-        val (mid, post) = rest.split(m2).let { it[0] to it.getOrElse(1) { "" } }
+        val lines = getString(R.string.tile_updated_age, m1, m2).split("\n")
+        val first = lines.first()
+        val second = lines.drop(1).joinToString("\n").replace(m2, clock)
+        val (pre, post) = first.split(m1).let { it[0] to it.getOrElse(1) { "" } }
         val (agoPre, agoPost) = getString(R.string.ago_fmt, m1).split(m1).let { it[0] to it.getOrElse(1) { "" } }
         fun c(s: String) = DynamicString.constant(s)
         val age = DynamicInstant.withSecondsPrecision(Instant.ofEpochMilli(fetchedMs))
@@ -468,18 +471,22 @@ open class WattloTileService : TileService() {
             DynamicString.onCondition(age.toIntMinutes().lt(1))
                 .use(c(getString(R.string.ago_now)))
                 .elseUse(c(agoPre).concat(durationText(age)).concat(c(agoPost)))
-        ).concat(c(mid + clock + post))
-        val fallback = getString(R.string.tile_updated_age, Fmt.ago(this, java.time.Duration.between(t, now)), clock)
-        return Text.Builder()
+        ).concat(c(post))
+        val fallback = pre + Fmt.ago(this, java.time.Duration.between(t, now)) + post
+        val style = FontStyle.Builder().setSize(sp(10f)).setColor(argb(LABEL)).build()
+        val ageText = Text.Builder()
             .setText(TypeBuilders.StringProp.Builder(fallback).setDynamicValue(dyn).build())
             .setLayoutConstraintsForDynamicText(
                 TypeBuilders.StringLayoutConstraint.Builder(
-                    getString(R.string.tile_updated_age, getString(R.string.ago_fmt, getString(R.string.duration_hm, 2, 59)), "23:59")
+                    pre + getString(R.string.ago_fmt, getString(R.string.duration_hm, 2, 59)) + post
                 ).setAlignment(LayoutElementBuilders.TEXT_ALIGN_CENTER).build()
             )
             .setMaxLines(1)
-            .setFontStyle(FontStyle.Builder().setSize(sp(10f)).setColor(argb(LABEL)).build())
+            .setFontStyle(style)
             .build()
+        val col = Column.Builder().setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER).addContent(ageText)
+        if (second.isNotEmpty()) col.addContent(Text.Builder().setText(second).setMaxLines(1).setFontStyle(style).build())
+        return col.build()
     }
 
     private fun gap(h: Float): LayoutElement = Spacer.Builder().setHeight(dp(h)).build()
