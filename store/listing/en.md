@@ -4,7 +4,7 @@
 Wattlo: Power Outage Schedule
 
 ## Short description (max 80)
-Power outage schedule on phone and Wear OS watch: countdown, widgets, alerts
+Power outage schedule on phone and Wear OS: queue by GPS, widgets, countdown
 
 ## Full description (max 4000)
 Is the power on right now, how long until it changes, and what comes next? Wattlo answers at a glance: on your phone, on the home screen and on your Wear OS watch.
@@ -21,6 +21,9 @@ PHONE (Android)
 • Widgets: a 4×1 strip, 4×2 and 4×4 charts with today's and tomorrow's outages, a 2×2 radar, a compact 2×1, the state with a ring. Each widget has its own queue, background (dark, tinted by the state, transparent) and ring settings
 • Reminders a few minutes before the power goes off and comes back, quiet hours, notifications when the schedule changes
 • How the tile and the watch app look can be set on the phone; the shared settings are synchronised between the phone and the watch
+
+QUEUE BY GPS
+Not sure which queue is yours? In Settings tap "Queue by GPS": Wattlo finds the address you are at and suggests the queue of that house. Works for Kyiv, Dnipro and the Dnipropetrovsk, Poltava and Zhytomyr regions. The position is taken once, with no tracking. The Android system service turns the coordinates into an address, and only the address goes to the operator's website.
 
 REGIONS
 23 regions: 21 oblasts (Poltava, Kharkiv, Dnipropetrovsk, Odesa, Kyiv, Lviv and more; not yet Donetsk, Luhansk or Kherson), the city of Kyiv and, separately, Dnipro (CEK). Pick your region and queue in a short setup wizard.
