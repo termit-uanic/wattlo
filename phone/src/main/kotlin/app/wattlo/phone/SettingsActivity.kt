@@ -6,7 +6,6 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.ComponentName
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -178,6 +177,12 @@ class SettingsActivity : Activity() {
                 ui.group(
                     ui.infoRow(R.drawable.ic_info).apply {
                         text = getString(CoreR.string.two_lines, getString(CoreR.string.app_name), getString(R.string.about_version, versionName()))
+                    },
+                    ui.groupRow(R.drawable.ic_share) { shareApp() }.apply {
+                        text = getString(CoreR.string.two_lines, getString(R.string.share_title), getString(R.string.share_hint))
+                    },
+                    ui.groupRow(R.drawable.ic_star) { openStorePage() }.apply {
+                        text = getString(CoreR.string.two_lines, getString(R.string.rate_title), getString(R.string.rate_hint))
                     },
                     ui.groupRow(R.drawable.ic_cloud) { showSources() }.apply {
                         text = getString(CoreR.string.two_lines, getString(R.string.sources_title), getString(R.string.sources_hint))
@@ -548,6 +553,20 @@ class SettingsActivity : Activity() {
     // ---------------------------------------------------------------- rendering
 
     private fun Ui.two(title: Int, value: Int) = getString(CoreR.string.two_lines, getString(title), getString(value))
+
+    /** The system share sheet with a link to the store page; nothing is sent by the app itself. */
+    private fun shareApp() {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, getString(R.string.share_text))
+        runCatching { startActivity(Intent.createChooser(send, getString(R.string.share_title))) }
+    }
+
+    /** The store page of the app, where the user may leave a rating: the app never asks for one by itself. */
+    private fun openStorePage() {
+        val id = packageName
+        val store = Intent(Intent.ACTION_VIEW, "market://details?id=$id".toUri())
+        val web = Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=$id".toUri())
+        runCatching { startActivity(store) }.recoverCatching { startActivity(web) }
+    }
 
     private fun versionName(): String =
         runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()

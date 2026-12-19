@@ -58,6 +58,11 @@
     <string name="about_version">Версия %1$s</string>
     <string name="sources_title">Источники графиков</string>
     <string name="sources_hint">Открыть сайты источников</string>
+    <string name="share_title">Поделиться Wattlo</string>
+    <string name="share_hint">Отправить ссылку друзьям и соседям</string>
+    <string name="share_text">Wattlo: график отключений света на телефоне и часах Wear OS. Бесплатно, без рекламы: https://play.google.com/store/apps/details?id=app.wattlo</string>
+    <string name="rate_title">Оценить в Google Play</string>
+    <string name="rate_hint">Откроет страницу в магазине. Без напоминаний</string>
     <string name="licenses_title">Лицензии открытого ПО</string>
     <string name="licenses_hint">MIT и сторонние библиотеки</string>
     <string name="setup_welcome_title">Добро пожаловать в Wattlo</string>

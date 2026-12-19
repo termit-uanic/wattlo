@@ -58,6 +58,11 @@
     <string name="about_version">Version %1$s</string>
     <string name="sources_title">Sources of the schedules</string>
     <string name="sources_hint">Open the sites of the sources</string>
+    <string name="share_title">Share Wattlo</string>
+    <string name="share_hint">Send a link to friends and neighbours</string>
+    <string name="share_text">Wattlo: power outage schedule on your phone and Wear OS watch. Free, no ads: https://play.google.com/store/apps/details?id=app.wattlo</string>
+    <string name="rate_title">Rate on Google Play</string>
+    <string name="rate_hint">Opens the store page. No reminders</string>
     <string name="licenses_title">Open-source licenses</string>
     <string name="licenses_hint">MIT and third-party libraries</string>
     <string name="setup_welcome_title">Welcome to Wattlo</string>
