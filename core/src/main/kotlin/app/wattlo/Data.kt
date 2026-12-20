@@ -97,23 +97,17 @@ enum class Source(val host: String, val url: String, val enabled: Boolean = true
  * The regions with a published schedule: the page of the region on bezsvitla.com.ua is [slug]; [queues] are the
  * groups the region's operator uses (Kyiv has 60 sub-queues, everywhere else 12); [chain] are the sites that
  * have its schedule, and [sources] are those of them that are switched on ([Source.enabled]): the first one is the
- * default (and the order in which they are tried when one fails). [unpublished] are the queues that no source had (only the error text depends on it)
- * (the operator does not publish them).
+ * default (and the order in which they are tried when one fails).
  * Poltava also has the official schedule of its own power company (poe.pl.ua). The JSON sources come first only
  * where they matched bezsvitla.com.ua when they were compared (YASNO, the DTEK files); the files that volunteers
  * keep for the other power companies sometimes lag behind the sites by hours, so there bezsvitla.com.ua is first.
  */
 enum class Region(
-    val slug: String, @androidx.annotation.StringRes val nameRes: Int, val queues: List<String>, val chain: List<Source>,
+    val slug: String, @param:androidx.annotation.StringRes val nameRes: Int, val queues: List<String>, val chain: List<Source>,
     /** The YASNO region and operator numbers (see [Source.YASNO]). */
     val yasno: Pair<Int, Int>? = null,
     /** The name of the region's file in the repositories of the JSON sources. */
     val dataFile: String? = null,
-    /**
-     * Queues that the operator does not publish (as of 2026-12-20). Only the text of the error depends on it: they are
-     * fetched like any other, so they work as soon as a source has them.
-     */
-    val unpublished: Set<String> = emptySet(),
 ) {
     POLTAVA("poltavska-oblast", R.string.region_poltava, TWELVE, listOf(Source.WATTLO, Source.POE, Source.BEZSVITLA)),
     KHARKIV("kharkivska-oblast", R.string.region_kharkiv, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA, Source.OE_DATA), dataFile = "Kharkivoblenerho.json"),
@@ -132,7 +126,7 @@ enum class Region(
     MYKOLAIV("mykolaivska-oblast", R.string.region_mykolaiv, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA)),
     RIVNE("rivnenska-oblast", R.string.region_rivne, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA, Source.OE_DATA), dataFile = "Rivneoblenergo.json"),
     SUMY("sumska-oblast", R.string.region_sumy, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA)),
-    TERNOPIL("ternopilska-oblast", R.string.region_ternopil, TERNOPIL_QUEUES, listOf(Source.WATTLO, Source.BEZSVITLA), unpublished = setOf("7.2", "12.2")),
+    TERNOPIL("ternopilska-oblast", R.string.region_ternopil, TERNOPIL_QUEUES, listOf(Source.WATTLO, Source.BEZSVITLA)),
     VINNYTSIA("vinnytska-oblast", R.string.region_vinnytsia, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA, Source.VOE_DATA), dataFile = "Vinnytsiaoblenerho.json"),
     VOLYN("volynska-oblast", R.string.region_volyn, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA)),
     ZAKARPATTIA("zakarpatska-oblast", R.string.region_zakarpattia, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA, Source.OE_DATA), dataFile = "Zakarpattiaoblenerho.json"),
@@ -171,7 +165,7 @@ private val TWELVE = (1..6).flatMap { q -> (1..2).map { "$q.$it" } }
 private val TERNOPIL_QUEUES = listOf("1.1", "1.2", "2.1", "2.2", "3.1", "3.2", "4.1", "4.2", "5.1", "5.2", "6.1", "6.2", "7.2", "12.2")
 
 /** A fetch failure with a localized message: resolved with a Context where the error is stored. */
-class FetchError(@androidx.annotation.StringRes val res: Int, vararg val args: Any) : Exception()
+class FetchError(@param:androidx.annotation.StringRes val res: Int, vararg val args: Any) : Exception()
 
 object Http {
     /** What the requests inside a [sharing] block have already got; null outside of one. */
@@ -821,18 +815,15 @@ object Fetcher {
             try {
                 val days = s.load(region, queue, today, hour, withTomorrow)
                 if (days.isNotEmpty()) return s to days
-                if (first == null) first = FetchError(R.string.err_schedule_not_found, queue)
+                // every source answered but has nothing for the queue: the operator does not publish it (now)
+                if (first == null) first = FetchError(R.string.err_queue_not_published)
             } catch (e: java.net.UnknownHostException) {
                 throw first ?: e
             } catch (e: Exception) {
                 if (first == null) first = e
             }
         }
-        // nothing for a queue that the operator is known not to publish: say so instead of "not found"
-        if (queue in region.unpublished && (first == null || (first as? FetchError)?.res == R.string.err_schedule_not_found)) {
-            throw FetchError(R.string.err_queue_not_published)
-        }
-        throw first ?: FetchError(R.string.err_schedule_not_found, queue)
+        throw first ?: FetchError(R.string.err_queue_not_published)
     }
 
     /**

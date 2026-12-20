@@ -23,10 +23,4 @@ class RegionChainsTest {
     @Test fun aRegionThatOnlyHadWattloAndBezsvitlaKeepsWattlo() {
         assertEquals(listOf(Source.WATTLO), Region.KIROVOHRAD.sources)
     }
-
-    @Test fun ternopilQueuesThatNobodyPublishAreMarked() {
-        assertEquals(setOf("7.2", "12.2"), Region.TERNOPIL.unpublished)
-        assertTrue(Region.TERNOPIL.unpublished.all { it in Region.TERNOPIL.queues })
-        assertTrue(Region.entries.filter { it != Region.TERNOPIL }.all { it.unpublished.isEmpty() })
-    }
 }
