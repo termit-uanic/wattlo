@@ -23,11 +23,15 @@ import java.util.concurrent.TimeUnit
  * [host] is what the lists show, [url] is the site or repository the user can open (the sources are credited
  * in the app, and bezsvitla.com.ua asks for an active link).
  */
-enum class Source(val host: String, val url: String) {
+enum class Source(val host: String, val url: String, val enabled: Boolean = true) {
     POE("poe.pl.ua", "https://www.poe.pl.ua/disconnection/power-outages/"),
     /** The data service of the project: the schedules of every region collected from the sources below (see [JsonSources.wattlo]). */
     WATTLO("wattlo.poltorak.family", "https://wattlo.poltorak.family/"),
-    BEZSVITLA("bezsvitla.com.ua", "https://bezsvitla.com.ua/"),
+    /**
+     * Switched off ([enabled] = false): since 2026-12-20 the site asks for a browser check and answers 403 to the app, so
+     * every try only cost a request. The parser stays; the chains of [Region] keep it, [Region.sources] leaves it out.
+     */
+    BEZSVITLA("bezsvitla.com.ua", "https://bezsvitla.com.ua/", enabled = false),
     /** The JSON of the YASNO web app (Kyiv, Dnipro): the schedules of the operators themselves. */
     YASNO("yasno.ua", "https://yasno.ua/"),
     /** JSON files collected by volunteers from the sites of the operators and kept on GitHub (see [RAW_BASE]). */
@@ -91,18 +95,25 @@ enum class Source(val host: String, val url: String) {
 
 /**
  * The regions with a published schedule: the page of the region on bezsvitla.com.ua is [slug]; [queues] are the
- * groups the region's operator uses (Kyiv has 60 sub-queues, everywhere else 12); [sources] are the sites that
- * have its schedule, the first one is the default (and the order in which they are tried when one fails).
+ * groups the region's operator uses (Kyiv has 60 sub-queues, everywhere else 12); [chain] are the sites that
+ * have its schedule, and [sources] are those of them that are switched on ([Source.enabled]): the first one is the
+ * default (and the order in which they are tried when one fails). [unpublished] are the queues that no source had (only the error text depends on it)
+ * (the operator does not publish them).
  * Poltava also has the official schedule of its own power company (poe.pl.ua). The JSON sources come first only
  * where they matched bezsvitla.com.ua when they were compared (YASNO, the DTEK files); the files that volunteers
  * keep for the other power companies sometimes lag behind the sites by hours, so there bezsvitla.com.ua is first.
  */
 enum class Region(
-    val slug: String, @androidx.annotation.StringRes val nameRes: Int, val queues: List<String>, val sources: List<Source>,
+    val slug: String, @androidx.annotation.StringRes val nameRes: Int, val queues: List<String>, val chain: List<Source>,
     /** The YASNO region and operator numbers (see [Source.YASNO]). */
     val yasno: Pair<Int, Int>? = null,
     /** The name of the region's file in the repositories of the JSON sources. */
     val dataFile: String? = null,
+    /**
+     * Queues that the operator does not publish (as of 2026-12-20). Only the text of the error depends on it: they are
+     * fetched like any other, so they work as soon as a source has them.
+     */
+    val unpublished: Set<String> = emptySet(),
 ) {
     POLTAVA("poltavska-oblast", R.string.region_poltava, TWELVE, listOf(Source.WATTLO, Source.POE, Source.BEZSVITLA)),
     KHARKIV("kharkivska-oblast", R.string.region_kharkiv, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA, Source.OE_DATA), dataFile = "Kharkivoblenerho.json"),
@@ -121,7 +132,7 @@ enum class Region(
     MYKOLAIV("mykolaivska-oblast", R.string.region_mykolaiv, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA)),
     RIVNE("rivnenska-oblast", R.string.region_rivne, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA, Source.OE_DATA), dataFile = "Rivneoblenergo.json"),
     SUMY("sumska-oblast", R.string.region_sumy, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA)),
-    TERNOPIL("ternopilska-oblast", R.string.region_ternopil, TERNOPIL_QUEUES, listOf(Source.WATTLO, Source.BEZSVITLA)),
+    TERNOPIL("ternopilska-oblast", R.string.region_ternopil, TERNOPIL_QUEUES, listOf(Source.WATTLO, Source.BEZSVITLA), unpublished = setOf("7.2", "12.2")),
     VINNYTSIA("vinnytska-oblast", R.string.region_vinnytsia, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA, Source.VOE_DATA), dataFile = "Vinnytsiaoblenerho.json"),
     VOLYN("volynska-oblast", R.string.region_volyn, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA)),
     ZAKARPATTIA("zakarpatska-oblast", R.string.region_zakarpattia, TWELVE, listOf(Source.WATTLO, Source.BEZSVITLA, Source.OE_DATA), dataFile = "Zakarpattiaoblenerho.json"),
@@ -130,6 +141,9 @@ enum class Region(
     // Chernivtsi: the site calls them groups ("Група 1" .. "Група 12"), here they are queues "1" .. "12"
     CHERNIVTSI("chernivetska-oblast", R.string.region_chernivtsi, (1..12).map { "$it" }, listOf(Source.WATTLO, Source.BEZSVITLA)),
     KYIV("kyiv", R.string.region_kyiv, (1..60).map { "$it.1" }, listOf(Source.WATTLO, Source.YASNO, Source.DTEK_DATA, Source.BEZSVITLA), yasno = 25 to 902, dataFile = "kyiv.json");
+
+    /** The sources of the [chain] that are switched on. */
+    val sources: List<Source> = chain.filter { it.enabled }
 
     /** The queue chosen when the region is picked: the first one of the region. */
     val defaultQueue: String get() = queues.first()
@@ -813,6 +827,10 @@ object Fetcher {
             } catch (e: Exception) {
                 if (first == null) first = e
             }
+        }
+        // nothing for a queue that the operator is known not to publish: say so instead of "not found"
+        if (queue in region.unpublished && (first == null || (first as? FetchError)?.res == R.string.err_schedule_not_found)) {
+            throw FetchError(R.string.err_queue_not_published)
         }
         throw first ?: FetchError(R.string.err_schedule_not_found, queue)
     }

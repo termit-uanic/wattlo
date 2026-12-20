@@ -79,8 +79,8 @@ class SettingsSyncTest {
         for (r in Region.entries) {
             if (Source.YASNO in r.sources) assertTrue(r.name, r.yasno != null)
             if (r.sources.any { it in listOf(Source.DTEK_DATA, Source.OE_DATA, Source.VOE_DATA) }) assertTrue(r.name, r.dataFile != null)
-            // the site with all the regions is always there, except Dnipro and CEK: its page mixes the two operators under the same queue names
-            if (r != Region.DNIPRO_CEK && r != Region.DNIPRO) assertTrue(r.name, Source.BEZSVITLA in r.sources)
+            // the site with all the regions stays in the chain (switched off, see Source.enabled), except Dnipro and CEK: its page mixes the two operators under the same queue names
+            if (r != Region.DNIPRO_CEK && r != Region.DNIPRO) assertTrue(r.name, Source.BEZSVITLA in r.chain)
         }
         assertEquals(Region.entries.size, Region.entries.map { it.slug }.toSet().size)
         assertEquals(14, Region.TERNOPIL.queues.size)
