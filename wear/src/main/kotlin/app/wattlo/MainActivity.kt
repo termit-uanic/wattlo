@@ -1,5 +1,6 @@
 package app.wattlo
 
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.isNotEmpty
 import androidx.core.view.isVisible
 import androidx.core.net.toUri
@@ -90,6 +91,8 @@ class MainActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The launcher icon on a black background while the app starts (Wear OS quality WO-V15); before super.onCreate
+        installSplashScreen()
         super.onCreate(savedInstanceState)
         Refresh.ensure(this)
         window.decorView.setBackgroundColor(Palette.BG)

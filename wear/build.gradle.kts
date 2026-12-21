@@ -51,6 +51,8 @@ dependencies {
     // tiles/watchface pull in fragment 1.1.0 and activity 1.0.0, which Google Play flags as outdated SDKs
     implementation("androidx.fragment:fragment:1.9.2")
     implementation("androidx.activity:activity:1.13.0")
+    // splash screen with the launcher icon on black (Wear OS quality); 1.0.1+ has the Wear OS default sizes
+    implementation("androidx.core:core-splashscreen:1.2.0")
     implementation("com.google.guava:guava:33.8.0-android")
     testImplementation("junit:junit:4.13.2")
     // the proto types of ProtoLayout, to measure the size of the tile layouts in a unit test

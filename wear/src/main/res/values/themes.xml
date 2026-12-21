@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Wattlo" parent="@android:style/Theme.DeviceDefault" />
+
+    <!-- Splash screen: the round launcher icon, 48 dp, on black (Wear OS quality WO-V15) -->
+    <style name="Theme.Wattlo.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@android:color/black</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_screen</item>
+        <item name="postSplashScreenTheme">@style/Theme.Wattlo</item>
+    </style>
+</resources>
