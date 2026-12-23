@@ -59,6 +59,8 @@ open class WattloTileService : TileService() {
         val rings: Int,
         val innerLabels: Boolean,
         val showNext: Boolean,
+        /** The system font is enlarged: the tile keeps only the lines that fit on a round screen. */
+        val bigFont: Boolean,
         /** Width of one dash of the window row, in dp (smaller on a small screen). */
         val slotDp: Float,
     )
@@ -69,8 +71,11 @@ open class WattloTileService : TileService() {
         val days = Store.load(this, Settings.maybeIsOff(this))
         val err = Store.error(this)
         val fetched = Store.fetchedAt(this)
+        val bigFont = requestParams.deviceConfiguration.fontScale > BIG_FONT_SCALE
         val o = Opts(
-            queue = Settings.queue(this) + Settings.mainLabel(this).let { if (it.isEmpty()) "" else " · " + it.uppercase() },
+            // the name of the place is left out with a large font: the line would be cut at the top of the screen
+            queue = Settings.queue(this) + Settings.mainLabel(this).let { if (it.isEmpty() || bigFont) "" else " · " + it.uppercase() },
+            bigFont = bigFont,
             maybe = Store.loadMaybe(this),
             stale = Store.isStale(this),
             rings = Settings.tileRings(this),
@@ -146,7 +151,7 @@ open class WattloTileService : TileService() {
             )
             .apply {
                 if (st != null) addContent(halo(stateColor(st, now, o), scope))
-                if (arcMode) TileRing.arcRibbon(Ribbon.watch(days, o.maybe, Settings.maybeIsOff(this@WattloTileService), now), getString(R.string.tomorrow)).forEach { addContent(it) }
+                if (arcMode) TileRing.arcRibbon(Ribbon.watch(days, o.maybe, Settings.maybeIsOff(this@WattloTileService), now), if (o.bigFont) null else getString(R.string.tomorrow)).forEach { addContent(it) }
                 else if (radarMode) radar(days, now, o).forEach { addContent(it) }
                 else if (!lineMode) ring(days, now, o).forEach { addContent(it) }
             }
@@ -249,11 +254,11 @@ open class WattloTileService : TileService() {
                             },
                             hhmm(st.changeAt)
                         ),
-                        13f, GREY
+                        13f, GREY, lines = if (o.bigFont) 2 else 1
                     )
                 )
             // how long the next phase lasts, as in the app: "then 1h without power" / "then 3h with power"
-            st.nextLen?.takeIf { o.showNext }?.let {
+            st.nextLen?.takeIf { o.showNext && !o.bigFont }?.let {
                 val len = (if (st.nextEndIsMinimum) "≥ " else "") + Fmt.duration(this, it)
                 col.addContent(gap(1f))
                     .addContent(
@@ -264,7 +269,8 @@ open class WattloTileService : TileService() {
 
         if (lineMode && st != null) col.addContent(gap(5f)).addContent(ribbonBlock(days, now, o))
 
-        if (fetched > 0 && !(arcMode && err == null && !o.stale)) {
+        // the age of fresh data is the first to go with a large font; the warning about old data stays
+        if (fetched > 0 && !((arcMode || o.bigFont) && err == null && !o.stale)) {
             val t = java.time.Instant.ofEpochMilli(fetched).atZone(Schedule.ZONE)
             col.addContent(gap(3f))
                 .addContent(
@@ -414,7 +420,9 @@ open class WattloTileService : TileService() {
         for ((k, hour) in DayLine.hourTicks(w.start, n, 3)) {
             val center = xOf(k) - Ribbon.SLOT_GAP_DP / 2f
             val left = center - 9f
-            if (left < cursor || center < 8f || center > width - 8f) continue
+            // with a large font the outermost hours would reach over the round edge
+            val margin = if (o.bigFont) 26f else 8f
+            if (left < cursor || center < margin || center > width - margin) continue
             ticks.addContent(Spacer.Builder().setWidth(dp(left - cursor)).build())
             ticks.addContent(
                 Box.Builder().setWidth(dp(18f)).setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
@@ -491,10 +499,11 @@ open class WattloTileService : TileService() {
 
     private fun gap(h: Float): LayoutElement = Spacer.Builder().setHeight(dp(h)).build()
 
-    private fun text(s: String, size: Float, color: Int, bold: Boolean = false): LayoutElement =
+    private fun text(s: String, size: Float, color: Int, bold: Boolean = false, lines: Int = 1): LayoutElement =
         Text.Builder()
             .setText(s)
-            .setMaxLines(1)
+            .setMaxLines(lines)
+            .setMultilineAlignment(LayoutElementBuilders.TEXT_ALIGN_CENTER)
             .setFontStyle(
                 FontStyle.Builder()
                     .setSize(sp(size))
@@ -506,6 +515,8 @@ open class WattloTileService : TileService() {
 
     private companion object {
 
+        /** A system font scale above this counts as large (the system steps are 1.0, 1.06, 1.12, 1.18, 1.24). */
+        const val BIG_FONT_SCALE = 1.1f
         /** How strong the glow is at its centre (of 255); weaker than on the phone because the screen is AMOLED. */
         private const val HALO_STRENGTH = 0x40
         /** Height of the tallest dash (an outage) of the ribbon, in dp. */

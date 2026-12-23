@@ -449,7 +449,7 @@ object TileRing {
      * the outer edge and the height says the state (outage tall, yellow lower, power lowest), tomorrow is outlined inside
      * a blue band, the hours are written inside the arc. Static: a new layout comes with every half hour.
      */
-    fun arcRibbon(w: Ribbon.Window, tomorrowLabel: String): List<LayoutElement> {
+    fun arcRibbon(w: Ribbon.Window, tomorrowLabel: String?): List<LayoutElement> {
         val n = w.slots.size
         if (n == 0) return emptyList()
         val span = min(76f, n * 2.1f)                 // half of the angle the ribbon covers
@@ -533,7 +533,7 @@ object TileRing {
             if (k < 2 || k > n - 2) continue
             out += label(k.toFloat(), "%02d".format(hour), 9f, if (hour == 0) Palette.TOMORROW_LIGHT else Palette.LABEL, hour == 0, 3f)
         }
-        if (w.midnight in 0 until n && n - w.midnight >= 6) {
+        if (tomorrowLabel != null && w.midnight in 0 until n && n - w.midnight >= 6) {
             out += label((w.midnight + n) / 2f, tomorrowLabel.lowercase(), if (tomorrowLabel.length > 7) 7.5f else 9f, Palette.TOMORROW_LIGHT, true, 32f)
         }
 

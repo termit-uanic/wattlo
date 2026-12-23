@@ -12,7 +12,6 @@ import app.wattlo.RibbonStyle
 import app.wattlo.RibbonView
 import app.wattlo.RibbonText
 import android.app.Activity
-import android.app.AlertDialog
 import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -248,24 +247,16 @@ class MainActivity : Activity() {
     /** Another region has its own queues and sites: the source and the queue start again from the defaults. */
     private fun pickRegion() {
         val all = Region.sorted(this)
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.region))
-            .setSingleChoiceItems(all.map { getString(it.nameRes) }.toTypedArray(), all.indexOf(Settings.region(this))) { d, i ->
-                d.dismiss()
-                applySettings { Settings.setRegion(this, all[i]) }
-            }
-            .show()
+        showRoundList(getString(R.string.region), all.map { getString(it.nameRes) }, all.indexOf(Settings.region(this))) { i ->
+            applySettings { Settings.setRegion(this, all[i]) }
+        }
     }
 
     private fun pickSource() {
         val all = Settings.region(this).sources
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.source))
-            .setSingleChoiceItems(all.map { it.host }.toTypedArray(), all.indexOf(Settings.source(this))) { d, i ->
-                d.dismiss()
-                applySettings { Settings.set(this, source = all[i]) }
-            }
-            .show()
+        showRoundList(getString(R.string.source), all.map { it.host }, all.indexOf(Settings.source(this))) { i ->
+            applySettings { Settings.set(this, source = all[i]) }
+        }
     }
 
     /** Notifications on but blocked by the system: ask for permission first, otherwise pick the time. */
@@ -278,16 +269,12 @@ class MainActivity : Activity() {
     private fun pickLead(off: Boolean) {
         val all = Notify.LEADS
         val cur = if (off) Settings.notifyOff(this) else Settings.notifyOn(this)
-        AlertDialog.Builder(this)
-            .setTitle(getString(if (off) R.string.before_off else R.string.before_on))
-            .setSingleChoiceItems(all.map { Notify.leadLabel(this, it) }.toTypedArray(), all.indexOf(cur).coerceAtLeast(0)) { d, i ->
-                d.dismiss()
-                if (off) Settings.setNotify(this, off = all[i]) else Settings.setNotify(this, on = all[i])
-                if (all[i] > 0) askNotificationPermission()
-                Notify.schedule(this)
-                render()
-            }
-            .show()
+        showRoundList(getString(if (off) R.string.before_off else R.string.before_on), all.map { Notify.leadLabel(this, it) }, all.indexOf(cur).coerceAtLeast(0)) { i ->
+            if (off) Settings.setNotify(this, off = all[i]) else Settings.setNotify(this, on = all[i])
+            if (all[i] > 0) askNotificationPermission()
+            Notify.schedule(this)
+            render()
+        }
     }
 
     /**
@@ -323,13 +310,9 @@ class MainActivity : Activity() {
 
     private fun pickQueue() {
         val all = Settings.queues(this)
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.queue))
-            .setSingleChoiceItems(all.map { getString(R.string.queue_name, it) }.toTypedArray(), all.indexOf(Settings.queue(this))) { d, i ->
-                d.dismiss()
-                applySettings { Settings.set(this, queue = all[i]) }
-            }
-            .show()
+        showRoundList(getString(R.string.queue), all.map { getString(R.string.queue_name, it) }, all.indexOf(Settings.queue(this))) { i ->
+            applySettings { Settings.set(this, queue = all[i]) }
+        }
     }
 
     private fun toggleSettings() {
@@ -344,30 +327,22 @@ class MainActivity : Activity() {
 
     /** How the day is drawn on the tile: one ring of 24 hours or two rings of 12 hours. */
     private fun pickTileRings() {
-        val items = arrayOf(getString(R.string.tile_rings_one), getString(R.string.tile_rings_two))
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.tile_rings_title))
-            .setSingleChoiceItems(items, Settings.tileRings(this) - 1) { d, i ->
-                d.dismiss()
-                Settings.setTileRings(this, i + 1)
-                Fetcher.notifyAll(this) // redraw the tile (and the complication) right away
-                render()
-            }
-            .show()
+        val items = listOf(getString(R.string.tile_rings_one), getString(R.string.tile_rings_two))
+        showRoundList(getString(R.string.tile_rings_title), items, Settings.tileRings(this) - 1) { i ->
+            Settings.setTileRings(this, i + 1)
+            Fetcher.notifyAll(this) // redraw the tile (and the complication) right away
+            render()
+        }
     }
 
     /** With two rings: label the hours only outside (0-12) or inside the inner ring as well (12-24). */
     private fun pickTileLabels() {
-        val items = arrayOf(getString(R.string.tile_labels_outer), getString(R.string.tile_labels_both))
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.tile_labels_title))
-            .setSingleChoiceItems(items, if (Settings.tileInnerLabels(this)) 1 else 0) { d, i ->
-                d.dismiss()
-                Settings.setTileInnerLabels(this, i == 1)
-                Fetcher.notifyAll(this)
-                render()
-            }
-            .show()
+        val items = listOf(getString(R.string.tile_labels_outer), getString(R.string.tile_labels_both))
+        showRoundList(getString(R.string.tile_labels_title), items, if (Settings.tileInnerLabels(this)) 1 else 0) { i ->
+            Settings.setTileInnerLabels(this, i == 1)
+            Fetcher.notifyAll(this)
+            render()
+        }
     }
 
     private fun viewNameRes(v: AppView) = when (v) {
@@ -381,39 +356,27 @@ class MainActivity : Activity() {
     /** How the app screens draw the schedule; the phone's settings screen sets it for the watch too. */
     private fun pickAppView() {
         val all = AppView.WATCH.toList()
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.app_view_title))
-            .setSingleChoiceItems(all.map { getString(viewNameRes(it)) }.toTypedArray(), all.indexOf(Settings.appView(this))) { d, i ->
-                d.dismiss()
-                Settings.setAppView(this, all[i])
-                render()
-            }
-            .show()
+        showRoundList(getString(R.string.app_view_title), all.map { getString(viewNameRes(it)) }, all.indexOf(Settings.appView(this))) { i ->
+            Settings.setAppView(this, all[i])
+            render()
+        }
     }
 
     /** The same choice for the day dials in the app; it does not touch the tile. */
     private fun pickAppRings() {
-        val items = arrayOf(getString(R.string.tile_rings_one), getString(R.string.tile_rings_two))
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.app_rings_title))
-            .setSingleChoiceItems(items, Settings.appRings(this) - 1) { d, i ->
-                d.dismiss()
-                Settings.setAppRings(this, i + 1)
-                render()
-            }
-            .show()
+        val items = listOf(getString(R.string.tile_rings_one), getString(R.string.tile_rings_two))
+        showRoundList(getString(R.string.app_rings_title), items, Settings.appRings(this) - 1) { i ->
+            Settings.setAppRings(this, i + 1)
+            render()
+        }
     }
 
     private fun pickAppLabels() {
-        val items = arrayOf(getString(R.string.tile_labels_outer), getString(R.string.tile_labels_both))
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.app_labels_title))
-            .setSingleChoiceItems(items, if (Settings.appInnerLabels(this)) 1 else 0) { d, i ->
-                d.dismiss()
-                Settings.setAppInnerLabels(this, i == 1)
-                render()
-            }
-            .show()
+        val items = listOf(getString(R.string.tile_labels_outer), getString(R.string.tile_labels_both))
+        showRoundList(getString(R.string.app_labels_title), items, if (Settings.appInnerLabels(this)) 1 else 0) { i ->
+            Settings.setAppInnerLabels(this, i == 1)
+            render()
+        }
     }
 
     /** Quiet hours: off, a ready-made window, or "Custom…" (the start hour, then the end hour). */
@@ -428,19 +391,15 @@ class MainActivity : Activity() {
             !QuietHours.enabled(from, to) -> 0
             else -> presets.indexOf(from to to).let { if (it >= 0) it + 1 else items.lastIndex }
         }
-        AlertDialog.Builder(this)
-            .setTitle(getString(R.string.quiet_hours))
-            .setSingleChoiceItems(items.toTypedArray(), current) { d, i ->
-                d.dismiss()
-                when (i) {
-                    0 -> setQuiet(0, 0)
-                    items.lastIndex -> pickHour(R.string.quiet_from, from) { f ->
-                        pickHour(R.string.quiet_to, to) { t -> setQuiet(f, t) }
-                    }
-                    else -> presets[i - 1].let { (f, t) -> setQuiet(f, t) }
+        showRoundList(getString(R.string.quiet_hours), items, current) { i ->
+            when (i) {
+                0 -> setQuiet(0, 0)
+                items.lastIndex -> pickHour(R.string.quiet_from, from) { f ->
+                    pickHour(R.string.quiet_to, to) { t -> setQuiet(f, t) }
                 }
+                else -> presets[i - 1].let { (f, t) -> setQuiet(f, t) }
             }
-            .show()
+        }
     }
 
     private fun setQuiet(from: Int, to: Int) {
@@ -449,13 +408,9 @@ class MainActivity : Activity() {
     }
 
     private fun pickHour(@androidx.annotation.StringRes title: Int, current: Int, onPicked: (Int) -> Unit) {
-        AlertDialog.Builder(this)
-            .setTitle(getString(title))
-            .setSingleChoiceItems((0..23).map { hourLabel(it) }.toTypedArray(), current) { d, i ->
-                d.dismiss()
-                onPicked(i)
-            }
-            .show()
+        showRoundList(getString(title), (0..23).map { hourLabel(it) }, current) { i ->
+            onPicked(i)
+        }
     }
 
     private fun applySettings(change: () -> Unit) {
@@ -775,26 +730,46 @@ class MainActivity : Activity() {
             val active = curSlot in a until b
             val hot = if (off) Palette.RED else Palette.GREEN
             val dim = if (off) Palette.RED_DIM else Palette.GREEN_DIM
-            lists.addView(LinearLayout(this).apply {
+            val time = label(14f, if (past) Palette.LABEL else Palette.GREY, bold = active).apply {
+                text = getString(R.string.time_range, Schedule.slotTime(a), Schedule.slotTime(b))
+            }
+            // the present period is marked right after its time
+            val mark = if (active) label(12f, hot, bold = true).apply { text = "\u25B6" } else null
+            val length = label(12f, if (past) hot and 0xB0FFFFFF.toInt() else hot).apply {
+                text = Fmt.duration(this@MainActivity, java.time.Duration.ofMinutes((b - a) * 30L))
+            }
+            // with a large font the length does not fit after the time: it goes to a line of its own
+            val dot = dp(16f) // the dot and the gap after it
+            val needed = dot + textWidth(time) + (mark?.let { dp(6f) + textWidth(it) } ?: 0f) + dp(6f) + textWidth(length)
+            val oneLine = needed <= resources.displayMetrics.widthPixels - 2 * sidePx
+            val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, dp(3f).toInt(), 0, dp(3f).toInt())
                 addView(View(context).apply {
                     background = GradientDrawable().apply {
                         shape = GradientDrawable.OVAL
                         setColor(if (past) dim else hot)
                     }
                 }, LinearLayout.LayoutParams(dp(8f).toInt(), dp(8f).toInt()).apply { rightMargin = dp(8f).toInt() })
-                addView(label(14f, if (past) Palette.LABEL else Palette.GREY, bold = active).apply {
-                    text = getString(R.string.time_range, Schedule.slotTime(a), Schedule.slotTime(b))
-                })
-                // the present period is marked right after its time
-                if (active) addView(label(12f, hot, bold = true).apply { text = "\u25B6" },
-                    LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { leftMargin = dp(6f).toInt() })
-                addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
-                addView(label(12f, if (past) hot and 0xB0FFFFFF.toInt() else hot).apply {
-                    text = Fmt.duration(this@MainActivity, java.time.Duration.ofMinutes((b - a) * 30L))
-                })
+                addView(time)
+                if (oneLine) {
+                    if (mark != null) addView(mark,
+                        LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { leftMargin = dp(6f).toInt() })
+                    addView(View(context), LinearLayout.LayoutParams(0, 1, 1f))
+                    addView(length)
+                }
+            }
+            lists.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, dp(3f).toInt(), 0, dp(3f).toInt())
+                addView(row, LinearLayout.LayoutParams(MATCH_PARENT, WRAP_CONTENT))
+                if (!oneLine) addView(LinearLayout(context).apply {
+                    // the second line: the mark of the present period, then the length
+                    gravity = Gravity.CENTER_VERTICAL
+                    if (mark != null) addView(mark,
+                        LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { rightMargin = dp(6f).toInt() })
+                    addView(length)
+                }, LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { leftMargin = dot.toInt() })
             })
         }
     }
@@ -967,6 +942,8 @@ class MainActivity : Activity() {
     }
 
     private fun dp(v: Float) = v * resources.displayMetrics.density
+
+    private fun textWidth(v: TextView) = v.paint.measureText(v.text.toString())
 
     private fun hhmm(t: ZonedDateTime, now: ZonedDateTime): String =
         if (t.hour == 0 && t.minute == 0 && t.toLocalDate() != now.toLocalDate()) "24:00" else t.format(HHMM)
