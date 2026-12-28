@@ -46,6 +46,8 @@ android {
 dependencies {
     implementation(project(":core"))
     implementation("androidx.wear.tiles:tiles:1.6.2")
+    // BridgingManager: the notifications of the phone app are not copied to the watch
+    implementation("androidx.wear:wear-phone-interactions:1.1.1")
     implementation("androidx.wear.protolayout:protolayout:1.4.2")
     implementation("androidx.wear.watchface:watchface-complications-data-source-ktx:1.3.0")
     // tiles/watchface pull in fragment 1.1.0 and activity 1.0.0, which Google Play flags as outdated SDKs

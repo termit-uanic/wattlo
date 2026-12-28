@@ -27,5 +27,6 @@ class WearApp : Application() {
         Settings.publishOnce(this) // tell the phone how the watch looks, once
         SettingsSync.pull(this)
         ScheduleSync.pull(this)
+        Bridging.update(this)
     }
 }

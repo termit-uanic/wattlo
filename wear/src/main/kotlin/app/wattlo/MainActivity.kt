@@ -214,6 +214,7 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        Bridging.update(this) // notifications may have just been allowed or turned off
         shownSlot = "" // the data may have changed while the screen was off: rebuild everything once
         visible = java.lang.ref.WeakReference(this)
         ui.post(tick)
@@ -305,6 +306,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         Notify.schedule(this)
+        Bridging.update(this)
         render()
     }
 
