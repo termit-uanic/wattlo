@@ -14,6 +14,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import app.wattlo.AppVersion
 import app.wattlo.AppView
 import app.wattlo.Extra
 import app.wattlo.Fetcher
@@ -176,7 +177,7 @@ class SettingsActivity : Activity() {
             addView(
                 ui.group(
                     ui.infoRow(R.drawable.ic_info).apply {
-                        text = getString(CoreR.string.two_lines, getString(CoreR.string.app_name), getString(R.string.about_version, versionName()))
+                        text = getString(CoreR.string.two_lines, getString(CoreR.string.app_name), getString(R.string.about_version, AppVersion.text(this@SettingsActivity)))
                     },
                     ui.groupRow(R.drawable.ic_share) { shareApp() }.apply {
                         text = getString(CoreR.string.two_lines, getString(R.string.share_title), getString(R.string.share_hint))
@@ -568,8 +569,6 @@ class SettingsActivity : Activity() {
         runCatching { startActivity(store) }.recoverCatching { startActivity(web) }
     }
 
-    private fun versionName(): String =
-        runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull().orEmpty()
 
     private fun hourLabel(h: Int) = "%02d:00".format(h)
 

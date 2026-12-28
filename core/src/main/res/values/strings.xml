@@ -28,6 +28,7 @@
     <string name="minus" translatable="false">−%1$s</string>
     <string name="time_range" translatable="false">%1$s – %2$s</string>
     <string name="two_lines" translatable="false">%1$s\n%2$s</string>
+    <string name="two_words" translatable="false">%1$s %2$s</string>
     <string name="three_lines" translatable="false">%1$s\n%2$s\n%3$s</string>
 
     <!-- Tile -->

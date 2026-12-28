@@ -180,6 +180,11 @@ class MainActivity : Activity() {
             add(pushRow.card)
             add(quietRow)
             add(exactRow, last = true)
+            addView(label(11f, Palette.LABEL).apply {
+                gravity = Gravity.CENTER
+                text = getString(R.string.two_words, getString(R.string.app_name), AppVersion.text(this@MainActivity))
+                setPadding(0, dp(12f).toInt(), 0, 0)
+            })
         }
 
         val col = LinearLayout(this).apply {
