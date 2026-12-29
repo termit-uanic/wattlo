@@ -867,6 +867,8 @@ class RefreshWorker(c: Context, p: WorkerParameters) : CoroutineWorker(c, p) {
         // a push says the schedule has just changed, so the phone's older copy does not count then
         if (!inputData.getBoolean("push", false) && ScheduleSync.phoneDataIsFresh(applicationContext)) {
             android.util.Log.i("RefreshWorker", "skipped: the phone delivered the schedule not long ago")
+            // the system may have dropped the reminder alarm of a frozen app: set it again
+            Notify.schedule(applicationContext)
             return Result.success()
         }
         android.util.Log.i("RefreshWorker", "fetching")
