@@ -1,6 +1,7 @@
 package app.wattlo
 
 import android.content.Context
+import android.os.Build
 
 /** The version shown to the user, with the build number: "1.2.0 (21)". */
 object AppVersion {
@@ -9,6 +10,9 @@ object AppVersion {
 
     fun text(c: Context): String = runCatching {
         val info = c.packageManager.getPackageInfo(c.packageName, 0)
-        format(info.versionName.orEmpty(), info.longVersionCode)
+        // longVersionCode appeared in API 28; our codes fit into the old int field
+        @Suppress("DEPRECATION")
+        val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        format(info.versionName.orEmpty(), code)
     }.getOrDefault("")
 }
