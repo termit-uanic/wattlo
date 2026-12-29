@@ -138,7 +138,7 @@
     <string name="widget_unit_state_nodata">Без даних</string>
     <string name="widget_no_more_changes_short">Більше змін нема</string>
     <string name="gps_title">Черга за GPS</string>
-    <string name="gps_hint">Визначити чергу будинку, де ви перебуваєте</string>
+    <string name="gps_hint">Визначити чергу будинку, де ви перебуваєте. Адреса надсилається на сайт оператора</string>
     <string name="gps_locating">Визначаю місцезнаходження…</string>
     <string name="gps_denied">Немає дозволу на точну геопозицію, тому чергу за місцезнаходженням визначити не можна.</string>
     <string name="gps_no_fix">Не вдалося визначити місцезнаходження. Вийдіть на вулицю або увімкніть геолокацію та повторіть.</string>

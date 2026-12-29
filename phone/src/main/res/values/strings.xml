@@ -136,7 +136,7 @@
     <string name="widget_unit_state_nodata">No data</string>
     <string name="widget_no_more_changes_short">No more changes</string>
     <string name="gps_title">Queue by GPS</string>
-    <string name="gps_hint">Find the queue of the house you are at</string>
+    <string name="gps_hint">Find the queue of the house you are at. The address is sent to the grid operator’s website</string>
     <string name="gps_locating">Finding your position…</string>
     <string name="gps_denied">Precise location permission was not given, so the queue cannot be found by position.</string>
     <string name="gps_no_fix">Could not get your position. Go outdoors or switch the location on, then try again.</string>
